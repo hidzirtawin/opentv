@@ -18,6 +18,7 @@ It is a player, not a content service. No channels are bundled except a handful 
 - **XMLTV guide** — Now/Next list or a scrollable timeline with a live "now" line; category chips, programme descriptions, 30-second refresh.
 - **Favourites & history** — star channels, continue-watching strip, recently watched view.
 - **Channel previews** — hover or focus a card for a silent live peek before tuning.
+- **Profiles** — save the whole library under a name and switch between local snapshots.
 - **Multi-view** — up to four live channels in one grid; arrows choose which tile has sound, Enter opens it full screen.
 - **Channel previews** — hover or focus a card and the channel plays silently in the thumbnail with a LIVE badge; it stops when you leave the card. Uses one extra stream connection at a time and can be turned off in Settings.
 - **Recording** — capture the playing channel to a `.webm` file (see limits below).
@@ -119,6 +120,12 @@ Everything is generated locally; nothing is uploaded. Playlist URLs often embed 
 
 ---
 
+## Profiles
+
+**Playlist → Profiles** saves the current library as a named snapshot in IndexedDB and lets you switch between them (e.g. *Everything* vs *Working only*). Switching auto-saves the library you're leaving, so edits aren't lost. **Open** loads a profile into the app and localStorage; **✕** deletes one (the current profile can't be deleted). Profiles never leave the device.
+
+---
+
 ## TV guide (XMLTV)
 
 **Playlist → TV guide**, then load an uncompressed `.xml` by URL or file. Matching is by `tvg-id`, then channel name.
@@ -186,6 +193,23 @@ Favourites, history, settings, playlists and guide are stored per browser, on th
 
 ---
 
+## Health-check & HTTPS upgrade
+
+A local tool for large libraries:
+
+```sh
+node health-check.mjs opentv-export.json --https-upgrade
+# or a sample first
+node health-check.mjs opentv-export.json --group "Sports" --limit 100 --concurrency 12
+```
+
+- Probes every channel (bounded concurrency, timeout) and reports `ok`, `no-cors`, `http-error`, `not-stream`, `timeout`, `network-error`, `unsupported`.
+- `--https-upgrade` tries `https://` for each `http://` channel and rewrites it when the host actually answers.
+- Writes **`opentv-clean.json`** (same format, only playable channels, upgraded URLs) and **`health-report.csv`** (host + verdict; no stream URLs, since they can contain logins).
+- Manifest CORS is checked; segment CORS can still block playback. Import the clean file via **Import file…**.
+
+---
+
 ## Limits (worth reading)
 
 - **CORS.** A stream can only be played if its server allows browser access. Many IPTV providers block it; the app reports that instead of hanging. This is not bypassed by downloading the playlist.
@@ -193,6 +217,7 @@ Favourites, history, settings, playlists and guide are stored per browser, on th
 - **Codecs.** H.264/AAC works everywhere; some HEVC/AC-3 channels won't play depending on the device.
 - **Recording** is limited by the browser's capture rules described above; it is not a DVR and cannot record DRM or tainted media directly.
 - **Guide** is XMLTV now/next only: no reminders, catch-up or gzip.
+- **Mixed content.** On the HTTPS site the browser blocks `http://` streams. They are badged `http` and can't be tuned there; play them from `http://localhost:8300` or run `health-check.mjs --https-upgrade` to rewrite hosts that support TLS.
 - **No CORS proxy.** If a provider blocks browser playback, the fix is at that server (send `Access-Control-Allow-Origin` on playlists *and* segments) or an external player — not a relay in this app. Files you own can be served same-origin from `media/`.
 - **Not a content source.** Nothing here circumvents paywalls, logins or geographic restrictions.
 
@@ -214,6 +239,8 @@ Bundled/optional third-party code: [hls.js](https://github.com/video-dev/hls.js)
 | `m3u.js` | M3U/M3U8 parser |
 | `library.js` | M3U/JSON export and bundle import |
 | `media-index.js` | Scans `media/` into a generated playlist |
+| `profiles.js` | Named library snapshots in IndexedDB |
+| `health-check.mjs` | Probe/clean a library, optional HTTPS upgrade |
 | `serve.js` | Static server with range requests, media index and catalog injection |
 | `sw.js` | Offline app-shell service worker |
 | `manifest.webmanifest`, `icon*.svg` | PWA install metadata |

@@ -11,11 +11,12 @@ import { fileURLToPath } from 'node:url';
 const root = dirname(fileURLToPath(import.meta.url));
 const read = (p) => readFile(join(root, p), 'utf8');
 
-const [html, css, m3u, library, app] = await Promise.all([
+const [html, css, m3u, library, profiles, app] = await Promise.all([
   read('index.html'),
   read('styles.css'),
   read('m3u.js'),
   read('library.js'),
+  read('profiles.js'),
   read('app.js')
 ]);
 
@@ -33,6 +34,7 @@ let out = html
   .replace('<script src="https://cdn.jsdelivr.net/npm/hls.js@1/dist/hls.min.js"></script>', () => hlsTag)
   .replace('<script src="m3u.js"></script>', () => `<script>\n${m3u}\n</script>`)
   .replace('<script src="library.js"></script>', () => `<script>\n${library}\n</script>`)
+  .replace('<script src="profiles.js"></script>', () => `<script>\n${profiles}\n</script>`)
   .replace('<script src="app.js"></script>', () => `<script>\n${app}\n</script>`)
   .replace('<title>', '<title>');
 

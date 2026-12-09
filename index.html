@@ -260,6 +260,15 @@
     </div>
     <p class="hint tiny" id="lib-share-info"></p>
 
+    <h3 class="sect">Profiles</h3>
+    <p class="hint">Save the whole library under a name and switch between snapshots on this device. Stored in IndexedDB; nothing is uploaded.</p>
+    <div id="profile-list" class="src-list"></div>
+    <div class="row profile-save">
+      <input id="profile-name" type="text" maxlength="48" placeholder="Profile name" spellcheck="false">
+      <button class="btn primary" id="profile-save" type="button">Save current</button>
+    </div>
+    <p class="hint tiny" id="profile-status"></p>
+
     <h3 class="sect">TV guide <span class="sect-dim">XMLTV</span></h3>
     <p class="hint">Add an XMLTV file to see what is on now and next. Channel matching uses <code>tvg-id</code>, then the channel name.</p>
     <div id="epg-status" class="hint"></div>
@@ -382,6 +391,7 @@
 <script src="https://cdn.jsdelivr.net/npm/hls.js@1/dist/hls.min.js"></script>
 <script src="m3u.js"></script>
 <script src="library.js"></script>
+<script src="profiles.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

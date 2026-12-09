@@ -160,6 +160,7 @@
   var liveTimer = 0;
   var guideFilter = null;
   var catalog = [];
+  var activeProfile = localStorage.getItem('opentv.activeProfile') || '';
   var tiles = [];
   var multiActive = false;
   var multiFocusIdx = 0;
@@ -216,8 +217,11 @@
 
   function normalise(list, src) {
     return list.map(function (c) {
+      var insecure = /^http:\/\//i.test(c.url || '');
       return {
         id: hash((c.url || '') + '|' + (c.name || '')),
+        insecure: insecure,
+        blockedHttps: insecure && location.protocol === 'https:',
         name: c.name || 'Unnamed channel',
         tvgName: c.tvgName || '',
         tvgId: c.tvgId || '',
@@ -501,6 +505,7 @@
       fallback();
     }
     if (c.adult) thumb.appendChild(el('span', { class: 'badge adult', text: '18+' }));
+    if (c.blockedHttps) thumb.appendChild(el('span', { class: 'badge https', text: 'http', title: 'http:// stream — blocked on this HTTPS site' }));
     if (!c.supported) thumb.appendChild(el('span', { class: 'badge unsupported', text: 'unsupported' }));
     return thumb;
   }
@@ -871,10 +876,12 @@
 
   /* ------------------------------------------------------------- playlists */
 
-  function saveLibrary() {
-    var ok = writeJSON(KEYS.library, {
+  function serializeLibrary() {
+    return {
       version: 2,
-      sources: store.sources,
+      sources: store.sources.map(function (s) {
+        return { id: s.id, name: s.name, kind: s.kind };
+      }),
       channels: store.channels.map(function (c) {
         return {
           id: c.id, name: c.name, tvgId: c.tvgId, tvgName: c.tvgName,
@@ -882,7 +889,33 @@
           sourceId: c.sourceId, sourceName: c.sourceName
         };
       })
-    });
+    };
+  }
+
+  function hydrateChannel(c, sources) {
+    var insecure = /^http:\/\//i.test(c.url || '');
+    return {
+      id: c.id || hash((c.url || '') + '|' + (c.name || '')),
+      name: c.name,
+      tvgId: c.tvgId || '',
+      tvgName: c.tvgName || '',
+      group: c.group || 'Uncategorized',
+      logo: c.logo || '',
+      url: c.url,
+      chno: parseInt(c.chno, 10) || 0,
+      radio: !!c.radio,
+      sourceId: c.sourceId || (sources[0] && sources[0].id) || 'legacy',
+      sourceName: c.sourceName || (sources[0] && sources[0].name) || 'Playlist',
+      num: 0,
+      insecure: insecure,
+      blockedHttps: insecure && location.protocol === 'https:',
+      supported: isSupported(c.url),
+      adult: isAdult(c)
+    };
+  }
+
+  function saveLibrary() {
+    var ok = writeJSON(KEYS.library, serializeLibrary());
     if (!ok) toast('Your playlist library is too large to save in this browser — sources will be gone after a reload.', 6500);
     return ok;
   }
@@ -1213,6 +1246,156 @@
       });
   }
 
+  /* --------------------------------------------------------------- profiles */
+
+  function renderProfiles() {
+    var host = $('#profile-list');
+    if (!host) return;
+
+    if (!window.Profiles) {
+      host.textContent = '';
+      host.appendChild(el('p', { class: 'hint', text: 'Profiles are not available in this browser.' }));
+      return;
+    }
+
+    host.textContent = '';
+    host.appendChild(el('p', { class: 'hint tiny', text: 'Loading…' }));
+
+    window.Profiles.all().then(function (list) {
+      host.textContent = '';
+      list.sort(function (a, b) { return (b.updated || 0) - (a.updated || 0); });
+
+      if (!list.length) {
+        host.appendChild(el('p', { class: 'hint', text: 'No profiles saved yet. Load your channels, then save the current library under a name.' }));
+        return;
+      }
+
+      list.forEach(function (p) {
+        var count = p.snapshot && p.snapshot.channels ? p.snapshot.channels.length : 0;
+        var row = el('div', { class: 'src-row' },
+          el('div', { class: 'src-main' },
+            el('span', { class: 'src-name', text: p.name }),
+            el('span', {
+              class: 'src-note',
+              text: fmt(count) + ' channels · ' + new Date(p.updated || Date.now()).toLocaleString()
+            })
+          )
+        );
+
+        if (p.id === activeProfile) {
+          row.appendChild(el('span', { class: 'profile-current', text: 'current' }));
+        } else {
+          var open = el('button', { class: 'btn ghost small', type: 'button', text: 'Open' });
+          open.addEventListener('click', function () { openProfile(p); });
+          row.appendChild(open);
+        }
+
+        var del = el('button', {
+          class: 'icon-btn small', type: 'button',
+          'aria-label': 'Delete profile ' + p.name, text: '✕'
+        });
+        del.addEventListener('click', function () { deleteProfile(p); });
+        row.appendChild(del);
+
+        host.appendChild(row);
+      });
+    }).catch(function () {
+      host.textContent = '';
+      host.appendChild(el('p', { class: 'hint err', text: 'Could not read saved profiles.' }));
+    });
+  }
+
+  function saveCurrentProfile() {
+    if (!window.Profiles) return;
+    var input = $('#profile-name');
+    var status = $('#profile-status');
+    var typed = (input && input.value ? input.value : '').trim();
+
+    window.Profiles.all().then(function (list) {
+      var existing = activeProfile ? list.filter(function (p) { return p.id === activeProfile; })[0] : null;
+      var name = typed || (existing && existing.name) || 'My profile';
+      // A new name creates a new profile; the current name (or an empty box)
+      // updates the active one.
+      var id = existing && name === existing.name ? existing.id : ('p' + Date.now().toString(36));
+
+      return window.Profiles.put({
+        id: id,
+        name: name,
+        updated: Date.now(),
+        snapshot: serializeLibrary()
+      }).then(function () {
+        activeProfile = id;
+        localStorage.setItem('opentv.activeProfile', id);
+        if (input) input.value = '';
+        if (status) { status.className = 'hint tiny'; status.textContent = 'Saved “' + name + '”.'; }
+        renderProfiles();
+        toast('Profile “' + name + '” saved.');
+      });
+    }).catch(function () {
+      if (status) { status.className = 'hint err'; status.textContent = 'Could not save the profile.'; }
+    });
+  }
+
+  function applyLibrarySnapshot(snap) {
+    store.sources = (snap.sources || []).map(function (src) {
+      return { id: src.id, name: src.name || 'Playlist', kind: src.kind || 'file' };
+    });
+    if (!store.sources.length) store.sources = [{ id: 'legacy', name: 'Playlist', kind: 'file' }];
+
+    store.channels = (snap.channels || []).map(function (c) {
+      return hydrateChannel(c, store.sources);
+    });
+
+    renumber();
+    store.view = 'all';
+    store.query = '';
+    search.value = '';
+    saveLibrary();
+    renderSidebar();
+    applyView();
+  }
+
+  function openProfile(profile) {
+    window.Profiles.get(profile.id).then(function (target) {
+      if (!target) { toast('That profile no longer exists.'); return; }
+
+      var saveCurrent = Promise.resolve();
+      if (activeProfile && activeProfile !== profile.id) {
+        saveCurrent = window.Profiles.get(activeProfile).then(function (cur) {
+          if (!cur) return;
+          return window.Profiles.put({
+            id: cur.id, name: cur.name, updated: Date.now(), snapshot: serializeLibrary()
+          });
+        });
+      }
+
+      return saveCurrent.then(function () {
+        applyLibrarySnapshot(target.snapshot || {});
+        activeProfile = profile.id;
+        localStorage.setItem('opentv.activeProfile', profile.id);
+        renderProfiles();
+        closeDialog('#dlg-playlist');
+        toast('Opened profile “' + target.name + '”.');
+      });
+    }).catch(function () {
+      toast('Could not open that profile.');
+    });
+  }
+
+  function deleteProfile(profile) {
+    if (profile.id === activeProfile) {
+      toast('Open another profile before deleting the current one.');
+      return;
+    }
+    if (!window.confirm('Delete profile “' + profile.name + '”?')) return;
+    window.Profiles.del(profile.id).then(function () {
+      renderProfiles();
+      toast('Profile deleted.');
+    }).catch(function () {
+      toast('Could not delete that profile.');
+    });
+  }
+
   /* ----------------------------------------------------------------- player */
 
   function destroyHls() {
@@ -1335,6 +1518,10 @@
 
   function tune(ch, opts) {
     if (!ch) return;
+    if (ch.blockedHttps) {
+      toast('This stream is http:// and the app is on https://, so the browser blocks it. Open the app from the local server (http://localhost:8300) to play it.', 6500);
+      return;
+    }
     destroyPreview();
     var wasSame = current && current.id === ch.id;
     current = ch;
@@ -1717,7 +1904,7 @@
   function startPreview(card) {
     if (!previewAllowed() || !card.isConnected) return;
     var ch = channelById(card.dataset.id);
-    if (!ch || !ch.supported) return;
+    if (!ch || !ch.supported || ch.blockedHttps) return;
 
     destroyPreview();
 
@@ -1963,6 +2150,10 @@
 
   function multiAdd(ch) {
     if (!ch) return -1;
+    if (ch.blockedHttps) {
+      toast('This stream is http:// and the app is on https://, so the browser blocks it.', 6000);
+      return -1;
+    }
     if (tiles.some(function (t) { return t.channel && t.channel.id === ch.id; })) {
       toast('Already in multi-view.');
       return -1;
@@ -2421,9 +2612,11 @@
     var info = $('#set-info');
     if (info) {
       var adultCount = store.channels.filter(function (c) { return c.adult; }).length;
+      var blockedCount = store.channels.filter(function (c) { return c.blockedHttps; }).length;
       info.textContent = fmt(store.channels.length) + ' channels from ' + store.sources.length +
         (store.sources.length === 1 ? ' playlist' : ' playlists') + ' · ' + fmt(adultCount) +
-        ' in hidden/adult categories' + (epg ? ' · guide loaded' : ' · no guide');
+        ' in hidden/adult categories' + (blockedCount ? ' · ' + fmt(blockedCount) + ' http-only (blocked on HTTPS)' : '') +
+        (epg ? ' · guide loaded' : ' · no guide');
     }
   }
 
@@ -2597,6 +2790,7 @@
       renderSourceList();
       renderCatalog();
       if (!catalog.length) loadCatalog();
+      renderProfiles();
       var share = $('#lib-share-info');
       if (share) {
         share.textContent = fmt(store.channels.length) + ' channels · ' + fmt(store.sources.length) +
@@ -2628,6 +2822,10 @@
     fileInput.addEventListener('change', function () {
       if (fileInput.files && fileInput.files.length) readFiles(fileInput.files);
       fileInput.value = '';
+    });
+    $('#profile-save').addEventListener('click', saveCurrentProfile);
+    $('#profile-name').addEventListener('keydown', function (e) {
+      if (e.key === 'Enter') { e.preventDefault(); saveCurrentProfile(); }
     });
     $('#lib-import').addEventListener('click', function () { fileInput.click(); });
     $('#lib-export-m3u').addEventListener('click', exportM3U);
@@ -2825,25 +3023,10 @@
     var lib = readJSON(KEYS.library, null);
     if (!lib || !Array.isArray(lib.channels) || !lib.channels.length) return false;
 
-    store.sources = Array.isArray(lib.sources) ? lib.sources : [];
-    store.channels = lib.channels.map(function (c) {
-      return {
-        id: c.id || hash((c.url || '') + '|' + (c.name || '')),
-        name: c.name,
-        tvgId: c.tvgId || '',
-        tvgName: c.tvgName || '',
-        group: c.group || 'Uncategorized',
-        logo: c.logo || '',
-        url: c.url,
-        chno: parseInt(c.chno, 10) || 0,
-        radio: !!c.radio,
-        sourceId: c.sourceId || (store.sources[0] && store.sources[0].id) || 'legacy',
-        sourceName: c.sourceName || (store.sources[0] && store.sources[0].name) || 'Playlist',
-        num: 0,
-        supported: isSupported(c.url),
-        adult: isAdult(c)
-      };
-    });
+    store.sources = Array.isArray(lib.sources) ? lib.sources.map(function (s) {
+      return { id: s.id, name: s.name || 'Playlist', kind: s.kind || 'file' };
+    }) : [];
+    store.channels = lib.channels.map(function (c) { return hydrateChannel(c, store.sources); });
 
     if (!store.sources.length) {
       store.sources = [{ id: 'legacy', name: 'Playlist', kind: 'file' }];

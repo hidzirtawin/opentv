@@ -5,3 +5,7 @@ _test*
 # local media (keep the README)
 media/*
 !media/README.txt
+
+# health-check output
+opentv-clean.json
+health-report.csv

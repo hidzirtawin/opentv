@@ -1679,3 +1679,43 @@ details.bulk .row { margin: 8px 0 12px; }
   /* Touch: a tap tunes instantly, previews are driven by focus instead. */
   .thumb .card-preview { pointer-events: none; }
 }
+
+/* --------------------------------------------------- mixed content & profiles */
+
+.badge.https {
+  left: auto;
+  right: 8px;
+  color: #ffe7b8;
+  border-color: rgba(255, 200, 90, 0.4);
+  background: rgba(0, 0, 0, 0.7);
+}
+
+.profile-save input {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 40px;
+  padding: 0 12px;
+  border-radius: 9px;
+  border: 1px solid var(--line-strong);
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--text);
+  font: inherit;
+  font-size: 0.86rem;
+  outline: none;
+}
+.profile-save input:focus {
+  border-color: rgba(53, 224, 161, 0.55);
+  box-shadow: 0 0 0 4px rgba(53, 224, 161, 0.1);
+}
+
+.profile-current {
+  flex: 0 0 auto;
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1px solid rgba(53, 224, 161, 0.4);
+  color: var(--accent);
+  font-size: 0.66rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}

@@ -4,7 +4,7 @@ FROM node:22-alpine
 
 WORKDIR /app
 
-COPY index.html styles.css app.js m3u.js library.js media-index.js serve.js ./
+COPY index.html styles.css app.js m3u.js library.js profiles.js media-index.js serve.js ./
 COPY manifest.webmanifest icon.svg icon-maskable.svg sw.js sample-playlist.m3u test-streams.m3u playlists.json ./
 COPY media/README.txt ./media/
 
