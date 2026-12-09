@@ -1627,3 +1627,55 @@ details.bulk .row { margin: 8px 0 12px; }
   .multi-grid { gap: 4px; padding: 4px; }
   .tile-overlay { opacity: 1; }
 }
+
+/* ------------------------------------------------------- channel previews */
+
+.thumb { --preview-fade: 0.2s; }
+.thumb img { transition: opacity 0.2s; }
+.thumb .card-preview {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  background: #000;
+  pointer-events: none;
+}
+.thumb.previewing img,
+.thumb.previewing .initials { opacity: 0; }
+
+.thumb.previewing::before {
+  content: "";
+  position: absolute;
+  z-index: 4;
+  top: 11px;
+  left: 9px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #ff5c5c;
+  animation: recpulse 1.4s ease-in-out infinite;
+}
+.thumb.previewing::after {
+  content: "LIVE";
+  position: absolute;
+  z-index: 4;
+  top: 7px;
+  left: 20px;
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: rgba(0, 0, 0, 0.62);
+  color: #ffd4d4;
+  font-size: 0.6rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+}
+
+.star { z-index: 5; }
+.badge { z-index: 4; }
+
+@media (hover: none) {
+  /* Touch: a tap tunes instantly, previews are driven by focus instead. */
+  .thumb .card-preview { pointer-events: none; }
+}

@@ -124,6 +124,7 @@
     showUnsupported: false,
     numbers: true,
     autoplay: true,
+    previews: true,
     tv: false,
     guideMode: 'list',
     keys: Object.assign({}, DEFAULT_KEYS)
@@ -529,6 +530,10 @@
     card.appendChild(body);
     if (store.favourites.indexOf(c.id) > -1) card.classList.add('is-fav');
     card.appendChild(el('span', { class: 'star', text: '★', 'aria-hidden': 'true' }));
+
+    card.addEventListener('pointerenter', function () { schedulePreview(card); });
+    card.addEventListener('pointerleave', function () { if (preview.card === card) destroyPreview(); });
+
     return card;
   }
 
@@ -795,6 +800,7 @@
   }
 
   function applyView() {
+    destroyPreview();
     currentList = computeList();
     var isGuide = store.view === 'guide';
 
@@ -1329,6 +1335,7 @@
 
   function tune(ch, opts) {
     if (!ch) return;
+    destroyPreview();
     var wasSame = current && current.id === ch.id;
     current = ch;
     tunedList = currentList.slice();
@@ -1659,6 +1666,124 @@
     }
   }
 
+  /* ----------------------------------------------------------- card previews */
+
+  var preview = { card: null, video: null, hls: null, timer: 0, hideTimer: 0, loadTimer: 0 };
+  var previewFailed = Object.create(null);
+
+  function previewAllowed() {
+    return !!settings.previews && !stageOpen() && !multiActive && !multiPicking &&
+      !document.querySelector('dialog[open]') && !document.fullscreenElement;
+  }
+
+  function clearPreviewTimers() {
+    clearTimeout(preview.timer);
+    clearTimeout(preview.hideTimer);
+    clearTimeout(preview.loadTimer);
+    preview.timer = preview.hideTimer = preview.loadTimer = 0;
+  }
+
+  function destroyPreview() {
+    clearPreviewTimers();
+    if (preview.hls) {
+      try { preview.hls.destroy(); } catch (e) { /* ignore */ }
+    }
+    if (preview.video) {
+      try {
+        preview.video.pause();
+        preview.video.removeAttribute('src');
+        preview.video.load();
+      } catch (e) { /* ignore */ }
+      if (preview.video.parentNode) preview.video.parentNode.removeChild(preview.video);
+    }
+    if (preview.card) {
+      var th = preview.card.querySelector('.thumb');
+      if (th) th.classList.remove('previewing');
+    }
+    preview.card = null;
+    preview.video = null;
+    preview.hls = null;
+  }
+
+  function schedulePreview(card) {
+    if (!previewAllowed()) return;
+    if (preview.card === card) { clearTimeout(preview.hideTimer); return; }
+    var id = card && card.dataset.id;
+    if (!id || previewFailed[id]) return;
+    clearTimeout(preview.timer);
+    preview.timer = setTimeout(function () { startPreview(card); }, 450);
+  }
+
+  function startPreview(card) {
+    if (!previewAllowed() || !card.isConnected) return;
+    var ch = channelById(card.dataset.id);
+    if (!ch || !ch.supported) return;
+
+    destroyPreview();
+
+    var thumb = card.querySelector('.thumb');
+    if (!thumb) return;
+
+    var v = document.createElement('video');
+    v.className = 'card-preview';
+    v.muted = true;
+    v.defaultMuted = true;
+    v.playsInline = true;
+    v.setAttribute('playsinline', '');
+    v.setAttribute('muted', '');
+    v.setAttribute('aria-hidden', 'true');
+    v.preload = 'auto';
+
+    thumb.appendChild(v);
+    preview.card = card;
+    preview.video = v;
+
+    var finished = false;
+
+    function ok() {
+      if (preview.video !== v || finished) return;
+      finished = true;
+      clearTimeout(preview.loadTimer);
+      thumb.classList.add('previewing');
+      v.play().catch(function () {});
+    }
+
+    function fail() {
+      if (preview.video !== v) return;
+      previewFailed[ch.id] = 1;
+      destroyPreview();
+    }
+
+    preview.loadTimer = setTimeout(fail, 15000);
+
+    var nativeHls = !!v.canPlayType('application/vnd.apple.mpegurl');
+    var isFile = /\.(mp4|m4v|webm|ogv|ogg|mp3|aac|mov)(\?|#|$)/i.test(ch.url);
+
+    if (!isFile && !nativeHls && window.Hls && window.Hls.isSupported()) {
+      var h = new window.Hls({
+        enableWorker: true,
+        lowLatencyMode: false,
+        maxBufferLength: 8,
+        backBufferLength: 4,
+        manifestLoadingTimeOut: 12000,
+        capLevelToPlayerSize: true,
+        startLevel: 0
+      });
+      h.loadSource(ch.url);
+      h.attachMedia(v);
+      h.on(window.Hls.Events.MANIFEST_PARSED, ok);
+      h.on(window.Hls.Events.ERROR, function (evt, data) {
+        if (data && data.fatal) fail();
+      });
+      preview.hls = h;
+    } else {
+      v.src = ch.url;
+      v.addEventListener('loadeddata', ok, { once: true });
+      v.addEventListener('error', fail, { once: true });
+      v.load();
+    }
+  }
+
   /* --------------------------------------------------------------- multi-view */
 
   function initMulti() {
@@ -1902,6 +2027,7 @@
   }
 
   function openMulti(ch) {
+    destroyPreview();
     initMulti();
 
     if (multiActive) {
@@ -1953,6 +2079,7 @@
   function startPick() {
     if (!multiActive) return;
     if (multiCountValue() >= 4) { toast('Multi-view is full — close a tile first.'); return; }
+    destroyPreview();
     multiPicking = true;
     tiles.forEach(function (t) { if (t.channel) t.video.muted = true; });
     multiEl.hidden = true;
@@ -2289,6 +2416,7 @@
     $('#set-unsupported').checked = settings.showUnsupported;
     $('#set-numbers').checked = settings.numbers;
     $('#set-autoplay').checked = settings.autoplay;
+    $('#set-previews').checked = settings.previews;
     $('#set-tv').checked = settings.tv;
     var info = $('#set-info');
     if (info) {
@@ -2412,7 +2540,15 @@
 
     grid.addEventListener('focusin', function (e) {
       var card = e.target.closest('.card');
-      if (card) setRoving(card);
+      if (card) {
+        setRoving(card);
+        schedulePreview(card);
+      }
+    });
+    grid.addEventListener('focusout', function (e) {
+      if (!preview.card || preview.card !== e.target.closest('.card')) return;
+      var to = e.relatedTarget;
+      if (!to || !preview.card.contains(to)) destroyPreview();
     });
     grid.addEventListener('keydown', onGridKeyDown);
 
@@ -2564,6 +2700,21 @@
       settings.autoplay = e.target.checked;
       saveSettings();
     });
+    $('#set-previews').addEventListener('change', function (e) {
+      settings.previews = e.target.checked;
+      if (!settings.previews) destroyPreview();
+      saveSettings();
+    });
+
+    var mainScroll = $('.main');
+    if (mainScroll) {
+      mainScroll.addEventListener('scroll', function () {
+        if (!preview.card) return;
+        var r = preview.card.getBoundingClientRect();
+        if (r.bottom < 0 || r.top > window.innerHeight) destroyPreview();
+      }, { passive: true });
+    }
+    window.addEventListener('blur', destroyPreview);
     $('#set-tv').addEventListener('change', function (e) {
       settings.tv = e.target.checked;
       saveSettings();

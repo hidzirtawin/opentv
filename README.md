@@ -17,7 +17,9 @@ It is a player, not a content service. No channels are bundled except a handful 
 - **Player** — HLS via hls.js or native HLS, automatic retry, clear CORS/offline errors, previous/next channel.
 - **XMLTV guide** — Now/Next list or a scrollable timeline with a live "now" line; category chips, programme descriptions, 30-second refresh.
 - **Favourites & history** — star channels, continue-watching strip, recently watched view.
+- **Channel previews** — hover or focus a card for a silent live peek before tuning.
 - **Multi-view** — up to four live channels in one grid; arrows choose which tile has sound, Enter opens it full screen.
+- **Channel previews** — hover or focus a card and the channel plays silently in the thumbnail with a LIVE badge; it stops when you leave the card. Uses one extra stream connection at a time and can be turned off in Settings.
 - **Recording** — capture the playing channel to a `.webm` file (see limits below).
 - **TV ergonomics** — rebindable keys, on-screen number pad, media-key support, screen wake lock, fullscreen, `?tv=1` mode.
 - **Reload app** — a refresh button in the top bar (and on the player's error panel) reloads the shell and asks the service worker for a new version. Playlists and settings survive.
@@ -176,7 +178,7 @@ Media remote buttons (play/pause, next, previous) work where the browser exposes
 
 - **Hide adult / 18+ categories** — on by default; filters adult keywords in names/groups from *your* playlists only.
 - **Show unsupported streams** — reveal `rtmp://`/`rtsp://`/`udp://` entries.
-- **Channel numbers**, **autoplay**, **TV mode**.
+- **Channel numbers**, **autoplay**, **live previews**, **TV mode**.
 - **Remote keys** — rebind or reset.
 - **Remove guide**, **reset to demo**, **clear favourites & history**.
 
