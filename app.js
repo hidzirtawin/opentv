@@ -71,6 +71,15 @@
     } catch (e) { return 'playlist'; }
   }
 
+  function loadFailureReason(err) {
+    var msg = err && err.message ? err.message : 'failed';
+    // Browsers hide CORS/DNS details behind a bare "Failed to fetch".
+    if (/failed to fetch|networkerror|load failed|fetch failed/i.test(msg)) {
+      return 'CORS, offline, or unreachable';
+    }
+    return msg;
+  }
+
   function clockTime(ms) {
     return new Date(ms).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
   }
@@ -1313,7 +1322,7 @@
           status.textContent = err.message;
           return false;
         }
-        var reason = err && err.message ? err.message : 'failed';
+        var reason = loadFailureReason(err);
         rememberSavedSource(url, label || hostLabel(url), reason);
         status.textContent = 'Could not load that playlist (' + reason + '). ' +
           'Saved the URL under Saved links — use ↻ there to retry.' +
@@ -1421,7 +1430,7 @@
             ok++;
           })
           .catch(function (err) {
-            var reason = err && err.message ? err.message : 'failed';
+            var reason = loadFailureReason(err);
             rememberSavedSource(url, hostLabel(url), reason);
             fails.push(hostLabel(url) + ' (' + reason + ')');
           });
