@@ -263,6 +263,17 @@
     <p class="hint">Read from <code>playlists.json</code> on the server. Edit that file to list providers you use. Files in the <code>media/</code> folder appear here when you run <code>node serve.js</code>.</p>
     <div id="catalog" class="src-list"></div>
 
+    <h3 class="sect">Play a direct media URL</h3>
+    <label class="field">
+      <span>Media URL</span>
+      <input id="direct-url" type="url" placeholder="https://example.com/stream.m3u8 or video.mp4" spellcheck="false">
+    </label>
+    <div class="row">
+      <button class="btn primary" id="direct-play" type="button">Play URL</button>
+      <span class="hint tiny">Direct HLS or media-file links only — not webpages. Saved under “Direct URL”.</span>
+    </div>
+    <p class="hint" id="direct-status"></p>
+
     <h3 class="sect">Add a playlist</h3>
     <p class="hint">Any <b>M3U / M3U8</b> you are allowed to use — your IPTV provider, a public/free channel list, or your own media server. New playlists are merged with the ones above.</p>
 
@@ -299,6 +310,19 @@
       <textarea id="pl-urls" rows="4" spellcheck="false" placeholder="https://example.com/list-one.m3u&#10;https://example.com/list-two.m3u8"></textarea>
       <div class="row">
         <button class="btn primary" id="pl-load-many" type="button">Import URLs</button>
+      </div>
+    </details>
+
+    <details class="bulk" id="recursive-box">
+      <summary>Import nested playlists from a directory</summary>
+      <p class="hint tiny">For a server you control. Follows same-host folder links up to 3 levels deep, up to 50 playlists and 100 folders.</p>
+      <label class="field">
+        <span>Directory URL</span>
+        <input id="rec-url" type="url" placeholder="https://your-server.example/playlists/" spellcheck="false">
+      </label>
+      <div class="row">
+        <button class="btn primary" id="rec-import" type="button">Import nested</button>
+        <button class="btn ghost" id="rec-cancel" type="button" hidden>Stop</button>
       </div>
     </details>
 

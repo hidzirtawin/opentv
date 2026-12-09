@@ -12,7 +12,7 @@ It is a player, not a content service. No channels are bundled except a handful 
 
 ## Features
 
-- **Merged playlists** — M3U/M3U8 by URL, file, multiple files or bulk URLs, plus **Xtream Codes** logins (server + username + password) for live channels. Duplicates are skipped, sources can be removed, `tvg-chno` is respected.
+- **Merged playlists** — M3U/M3U8 by URL, file, multiple files, bulk URLs, or a recursive directory import, plus **Xtream Codes** logins (server + username + password) for live channels. Duplicates are skipped, sources can be removed, `tvg-chno` is respected.
 - **Suggested sources** — a server-side `playlists.json` catalog shown as one-click additions in the Playlist window.
 - **Player** — HLS via hls.js or native HLS, automatic retry, clear CORS/offline errors, previous/next channel.
 - **XMLTV guide** — Now/Next list or a scrollable timeline with a live "now" line; category chips, programme descriptions, 30-second refresh.
@@ -59,9 +59,11 @@ node serve.js            # http://localhost:8300
 
 Open **Playlist** and add sources however you like:
 
+- **Direct media URL** — paste an `.m3u8` or media-file link in *Play a direct media URL* to play it immediately. It's saved under the **Direct URL** source so it behaves like any other channel.
 - **One URL** — paste it and press *Add playlist*.
 - **Files** — choose or drop one or many `.m3u` / `.m3u8` files at once.
 - **Bulk URLs** — expand *Bulk import*, paste up to 20 playlist URLs (one per line), and import them in one go. Failures are listed per source.
+- **Nested directory** — expand *Import nested playlists*, paste a directory URL from a server you control, and the app follows same-host folder links (up to 3 levels deep, 100 folders, 50 playlists) and imports every `.m3u` / `.m3u8` / OpenTV `.json` it finds. Use **Stop** to cancel a scan. The server must allow browser requests (CORS).
 - **Suggested sources** — entries from [`playlists.json`](playlists.json) appear at the top with an *Add* button.
 
 ```json

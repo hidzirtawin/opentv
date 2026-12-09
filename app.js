@@ -251,6 +251,8 @@
   var multiActive = false;
   var multiFocusIdx = 0;
   var multiPicking = false;
+  var recursiveRunning = false;
+  var recursiveCancel = false;
   var recorder = null;
   var recChunks = [];
   var recStart = 0;
@@ -1335,6 +1337,271 @@
       status.textContent = bulkSummary(added, dupes, ok, urls.length, fails);
       if (added) $('#pl-urls').value = '';
     });
+  }
+
+  function recursiveLabel(u) {
+    var path = u.pathname || '';
+    try { path = decodeURIComponent(path); } catch (e) { /* keep raw path */ }
+    return (u.hostname + path).slice(0, 90);
+  }
+
+  function cleanRecursiveUrl(u) {
+    var c = new URL(u.href);
+    c.hash = '';
+    return c;
+  }
+
+  function isPlaylistUrl(u) {
+    return /\.(m3u8?|json)$/i.test(u.pathname || '');
+  }
+
+  function isScannableUrl(u) {
+    var parts = String(u.pathname || '').split('/');
+    var last = parts[parts.length - 1] || '';
+    return u.pathname.charAt(u.pathname.length - 1) === '/' || !last ||
+      last.indexOf('.') === -1 || /\.(html?|php)$/i.test(last);
+  }
+
+  function recursiveSourceName(u) {
+    var parts = [];
+    try { parts = decodeURIComponent(u.pathname || '').split('/').filter(Boolean); } catch (e) { parts = []; }
+    if (parts.length) parts.pop();
+    var host = String(u.hostname || 'playlist').replace(/^www\./, '');
+    return (parts.length ? host + ' / ' + parts.join(' / ') : host).slice(0, 80);
+  }
+
+  function fetchTextTimeout(url, timeout) {
+    var ctrl = (typeof AbortController !== 'undefined') ? new AbortController() : null;
+    var timer = ctrl ? setTimeout(function () { ctrl.abort(); }, timeout) : 0;
+    return fetch(url, {
+      credentials: 'omit',
+      referrerPolicy: 'no-referrer',
+      signal: ctrl ? ctrl.signal : undefined
+    }).then(function (res) {
+      var len = parseInt(res.headers.get('content-length') || '', 10);
+      if (len > 12 * 1024 * 1024) throw new Error('file too large');
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      return res.text();
+    }).finally(function () {
+      if (timer) clearTimeout(timer);
+    });
+  }
+
+  function importPlaylistText(body, urlObj) {
+    if (/\.json$/i.test(urlObj.pathname || '') || /^\s*\{/.test(body)) {
+      var imported = importBundle(body);
+      return { added: imported.added, dupes: imported.dupes };
+    }
+    var r = parseAndAdd(body, recursiveSourceName(urlObj), 'url');
+    return { added: r.added, dupes: r.dupes };
+  }
+
+  async function recursiveImport(rootText) {
+    if (recursiveRunning) return;
+
+    var status = $('#pl-status');
+    var importBtn = $('#rec-import');
+    var cancelBtn = $('#rec-cancel');
+    var root;
+    try {
+      root = new URL(String(rootText || '').trim());
+    } catch (e) {
+      status.className = 'hint err';
+      status.textContent = 'Enter a full http(s) directory URL.';
+      return;
+    }
+    if (!/^https?:$/.test(root.protocol)) {
+      status.className = 'hint err';
+      status.textContent = 'Enter a full http(s) directory URL.';
+      return;
+    }
+    if (root.username || root.password) {
+      status.className = 'hint err';
+      status.textContent = 'Remove any embedded username/password from the directory URL.';
+      return;
+    }
+    root = cleanRecursiveUrl(root);
+
+    recursiveRunning = true;
+    recursiveCancel = false;
+    if (importBtn) importBtn.disabled = true;
+    if (cancelBtn) cancelBtn.hidden = false;
+
+    var fails = [];
+    var added = 0, dupes = 0, ok = 0;
+    var playlists = [];
+    var seenPlaylists = Object.create(null);
+    var seenPages = Object.create(null);
+    var queuedPages = Object.create(null);
+    var queue = [];
+
+    function enqueuePlaylist(u) {
+      if (seenPlaylists[u.href] || playlists.length >= 50) return;
+      seenPlaylists[u.href] = 1;
+      playlists.push(u);
+    }
+
+    function enqueuePage(u, depth) {
+      if (seenPages[u.href] || queuedPages[u.href]) return;
+      queuedPages[u.href] = 1;
+      queue.push({ url: u, depth: depth });
+    }
+
+    if (isPlaylistUrl(root)) enqueuePlaylist(root);
+    else enqueuePage(root, 0);
+
+    var pages = 0;
+    try {
+      while (queue.length && pages < 100 && !recursiveCancel) {
+        var item = queue.shift();
+        pages++;
+        seenPages[item.url.href] = 1;
+
+        status.className = 'hint';
+        status.textContent = 'Scanning folders… ' + pages + ' checked · ' + playlists.length + ' playlists found';
+
+        var body;
+        try {
+          body = await fetchTextTimeout(item.url.href, 15000);
+        } catch (err) {
+          fails.push(recursiveLabel(item.url) + ' (folder: ' + (err && err.message ? err.message : 'failed') + ')');
+          continue;
+        }
+        if (recursiveCancel) break;
+
+        var doc;
+        try {
+          doc = new DOMParser().parseFromString(body, 'text/html');
+        } catch (e) {
+          continue;
+        }
+
+        var anchors = doc.querySelectorAll('a[href]');
+        for (var i = 0; i < anchors.length; i++) {
+          if (recursiveCancel) break;
+          var href = anchors[i].getAttribute('href');
+          if (!href) continue;
+
+          var link;
+          try { link = new URL(href, item.url.href); } catch (e) { continue; }
+          if (link.origin !== root.origin || link.username || link.password) continue;
+          link = cleanRecursiveUrl(link);
+
+          if (isPlaylistUrl(link)) enqueuePlaylist(link);
+          else if (item.depth < 3 && isScannableUrl(link)) enqueuePage(link, item.depth + 1);
+        }
+      }
+
+      if (!playlists.length) {
+        status.className = 'hint err';
+        status.textContent = (recursiveCancel ? 'Stopped. ' : '') +
+          'No nested playlist files found under that directory. Only same-host .m3u/.m3u8/.json links are followed — the server must also allow browser access (CORS).';
+        return;
+      }
+
+      for (var j = 0; j < playlists.length; j++) {
+        if (recursiveCancel) break;
+        var purl = playlists[j];
+        status.className = 'hint';
+        status.textContent = 'Importing nested playlist ' + (j + 1) + ' of ' + playlists.length + '…';
+        try {
+          var text = await fetchTextTimeout(purl.href, 20000);
+          var r = importPlaylistText(text, purl);
+          added += r.added;
+          dupes += r.dupes;
+          ok++;
+        } catch (err) {
+          fails.push(recursiveLabel(purl) + ' (' + (err && err.message ? err.message : 'failed') + ')');
+        }
+      }
+
+      status.className = fails.length ? 'hint err' : 'hint ok';
+      status.textContent = (recursiveCancel ? 'Stopped. ' : '') +
+        bulkSummary(added, dupes, ok, playlists.length, fails);
+      if (added) $('#rec-url').value = '';
+    } finally {
+      recursiveRunning = false;
+      if (importBtn) importBtn.disabled = false;
+      if (cancelBtn) cancelBtn.hidden = true;
+    }
+  }
+
+  function directName(u) {
+    var parts = [];
+    try { parts = decodeURIComponent(u.pathname || '').split('/').filter(Boolean); } catch (e) { parts = []; }
+    var last = parts.length ? parts[parts.length - 1] : '';
+    var name = last
+      .replace(/\.(m3u8?|mp4|m4v|webm|ogv|ogg|mp3|aac|mov|mkv)$/i, '')
+      .replace(/[-_]+/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim();
+    if (!name || /^(index|master|playlist|stream|live)$/i.test(name)) {
+      name = String(u.hostname || 'Direct stream').replace(/^www\./, '');
+    }
+    return name.slice(0, 80);
+  }
+
+  function playDirectUrl(raw) {
+    var status = $('#direct-status');
+    var u;
+    try {
+      u = new URL(String(raw || '').trim());
+    } catch (e) {
+      status.className = 'hint err';
+      status.textContent = 'Enter a full http(s) media URL.';
+      return;
+    }
+    if (!/^https?:$/.test(u.protocol)) {
+      status.className = 'hint err';
+      status.textContent = 'Enter a full http(s) media URL.';
+      return;
+    }
+
+    var name = directName(u);
+    var ch = null;
+    try {
+      addSource('Direct URL', 'url', [{
+        name: name,
+        tvgId: '',
+        tvgName: '',
+        group: 'Direct URL',
+        logo: '',
+        url: u.href,
+        chno: 0,
+        radio: false
+      }]);
+      ch = store.channels.filter(function (c) { return c.url === u.href; })[0] || null;
+    } catch (e) {
+      if (status) {
+        status.className = 'hint err';
+        status.textContent = e && e.message ? e.message : 'Could not save that URL.';
+      }
+    }
+
+    if (!ch) {
+      var insecure = /^http:\/\//i.test(u.href);
+      ch = {
+        id: hash(u.href + '|' + name),
+        name: name,
+        tvgName: '',
+        tvgId: '',
+        group: 'Direct URL',
+        logo: '',
+        url: u.href,
+        chno: 0,
+        radio: false,
+        sourceId: 'direct',
+        sourceName: 'Direct URL',
+        num: 0,
+        insecure: insecure,
+        blockedHttps: insecure && location.protocol === 'https:',
+        supported: true,
+        adult: isAdult({ name: name, group: 'Direct URL' })
+      };
+    }
+
+    closeDialog('#dlg-playlist');
+    tune(ch, { force: true });
   }
 
   function readFiles(files) {
@@ -3181,6 +3448,8 @@
     $('#btn-playlist').addEventListener('click', function () {
       $('#pl-status').textContent = '';
       $('#pl-status').className = 'hint';
+      $('#direct-status').textContent = '';
+      $('#direct-status').className = 'hint';
       $('#epg-status').textContent = epg ? 'Guide loaded · ' + fmt(epgChannelCount()) + ' channels matched' : 'No guide loaded.';
       $('#epg-status').className = 'hint';
       renderSourceList();
@@ -3235,6 +3504,27 @@
     $('#lib-copy').addEventListener('click', copyM3U);
     $('#pl-load-many').addEventListener('click', function () {
       importUrls($('#pl-urls').value);
+    });
+    $('#rec-import').addEventListener('click', function () {
+      recursiveImport($('#rec-url').value);
+    });
+    $('#rec-cancel').addEventListener('click', function () {
+      recursiveCancel = true;
+    });
+    $('#rec-url').addEventListener('keydown', function (e) {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        recursiveImport(e.target.value);
+      }
+    });
+    $('#direct-play').addEventListener('click', function () {
+      playDirectUrl($('#direct-url').value);
+    });
+    $('#direct-url').addEventListener('keydown', function (e) {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        playDirectUrl(e.target.value);
+      }
     });
     ['dragenter', 'dragover'].forEach(function (t) {
       $('#drop').addEventListener(t, function (e) { e.preventDefault(); $('#drop').classList.add('over'); });
