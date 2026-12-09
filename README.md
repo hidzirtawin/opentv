@@ -1,8 +1,22 @@
 # OpenTV
 
-A self-hosted IPTV player built for a television: big cards, remote-friendly navigation, merged playlists, an XMLTV guide, and playback of any **M3U / M3U8 playlist you are allowed to use**.
+**Live:** https://hidzirtawin.github.io/opentv/ · TV mode: https://hidzirtawin.github.io/opentv/?tv=1
+
+A self-hosted, TV-first IPTV player: big cards, remote-friendly navigation, merged playlists, an XMLTV guide with a timeline, recording, and playback of any **M3U / M3U8 playlist you are allowed to use**.
 
 It is a player, not a content service. No channels are bundled except a handful of public test clips and free broadcaster feeds used as a demo.
+
+---
+
+## Features
+
+- **Merged playlists** — add several M3U/M3U8 sources (URL or file); duplicates are skipped, per-source channel counts and removal, provider `tvg-chno` numbering respected.
+- **Player** — HLS via hls.js or native HLS, automatic retry, clear CORS/offline errors, previous/next channel.
+- **XMLTV guide** — Now/Next list or a scrollable timeline with a live "now" line; category chips, programme descriptions, 30-second refresh.
+- **Favourites & history** — star channels, continue-watching strip, recently watched view.
+- **Recording** — capture the playing channel to a `.webm` file (see limits below).
+- **TV ergonomics** — rebindable keys, on-screen number pad, media-key support, screen wake lock, fullscreen, `?tv=1` mode.
+- **Installable PWA** — offline app shell and fullscreen launch; single-file build for USB sticks.
 
 ---
 
@@ -13,115 +27,110 @@ cd TV
 node serve.js            # http://localhost:8300
 ```
 
-or, if you prefer Python:
+`node serve.js` listens on all interfaces and prints the address to open on your TV. Python works too: `python3 -m http.server 8300`.
 
-```sh
-python3 -m http.server 8300
-```
+### Deploy
 
-`node serve.js` listens on all network interfaces and prints the address to open on your TV.
-
-> Opening `index.html` directly as a `file://` page mostly works, but a local server gives you the same origin for playlists, drag-and-drop and localStorage. Prefer the server.
-
-### On a TV
-
-- **Android TV / Fire TV / smart TV browser:** open `http://<computer-ip>:8300/?tv=1` in the TV browser, then fullscreen (`F` or the fullscreen button).
-- **Cast / AirPlay:** cast the browser tab from Chrome or Safari.
-- **Raspberry Pi / mini PC:** open the URL in kiosk mode, e.g. `chromium --kiosk http://localhost:8300/?tv=1`.
-- `?tv=1` enables TV mode (larger text, bigger cards, stronger focus ring). You can also toggle it in Settings.
+- **GitHub Pages (this deployment):** push to `main`; Pages serves the repo root. The live URL is above.
+- **Docker:**
+  ```sh
+  docker build -t opentv .
+  docker run -p 8300:8300 opentv
+  ```
+- **Single file:** `node build.mjs` → `dist/opentv.html` (CSS, app and hls.js inlined; works from `file://` or any static host).
+- **Netlify / Vercel / Cloudflare Pages:** publish the repository root as a static site; no build command needed.
+- **TV browser:** open the URL, press `F` or the fullscreen button, or install the PWA for a fullscreen launch. `?tv=1` enlarges the UI.
 
 ---
 
 ## Playlists
 
-Click **Playlist** and either paste a URL or choose/drop an `.m3u` / `.m3u8` file. Playlists are **merged**: add your provider, a free channel list, and your own media server list side by side. Duplicates (same name + URL) are skipped automatically.
-
-Each loaded playlist appears at the top of that window with its channel count and a ✕ to remove it. **Reset to demo playlist** clears everything and restores the built-in demo.
-
-The library is parsed in the browser and remembered in `localStorage`, so it survives a reload. Very large libraries (many tens of thousands of channels) can exceed browser storage — the app warns you and keeps them for the session only.
-
-### Playlist format
+Click **Playlist** → paste a URL or choose/drop an `.m3u` / `.m3u8` file. Playlists are merged and duplicates (same name + URL) are skipped. Each loaded source lists its channel count with a ✕ to remove it. **Reset to demo playlist** clears everything.
 
 ```m3u
 #EXTM3U
-#EXTINF:-1 tvg-id="news.en" tvg-logo="https://…/logo.png" group-title="News",Example News HD
+#EXTINF:-1 tvg-id="news.en" tvg-chno="12" tvg-logo="https://…/logo.png" group-title="News",Example News HD
 https://example.com/live/news.m3u8
 ```
 
-- `group-title` becomes the category in the sidebar.
-- `tvg-logo` is optional; without it the app shows the channel's initials.
-- `tvg-id` / `tvg-name` are parsed, used for search and for guide matching.
-- `rtmp://`, `rtsp://`, `udp://`, `mms://` entries are detected and hidden by default, because browsers cannot play them.
+- `group-title` becomes the sidebar category and guide filter chip.
+- `tvg-chno` sets the channel number (otherwise channels are numbered in order).
+- `tvg-id` / `tvg-name` are used for search and guide matching.
+- `rtmp://`, `rtsp://`, `udp://`, `mms://` entries are detected, counted and hidden by default — browsers cannot play them.
 
-A working starting point is in [`sample-playlist.m3u`](sample-playlist.m3u) — free, publicly published broadcaster streams plus Creative-Commons test clips. Stream URLs change; if one dies, grab the current URL from the broadcaster's own site.
+A working example is [`sample-playlist.m3u`](sample-playlist.m3u): free, publicly published broadcaster streams plus Creative-Commons test clips. Loading it on top of the demo adds TRT World and Red Bull TV (the rest already exist).
 
 ---
 
 ## TV guide (XMLTV)
 
-Open **Playlist → TV guide**, then load an XMLTV file or URL. When a guide is loaded, a **TV guide** entry appears in the sidebar, with a Now/Next list and a progress bar per channel. Card and player views also show what is on now.
-
-Matching is by `tvg-id` first, then by the channel's `display-name`/name:
+**Playlist → TV guide**, then load an uncompressed `.xml` by URL or file. Matching is by `tvg-id`, then channel name.
 
 ```xml
 <tv>
   <channel id="news.en"><display-name>Example News</display-name></channel>
   <programme start="20261209120000 +0000" stop="20261209130000 +0000" channel="news.en">
     <title>Midday Bulletin</title>
+    <desc>Headlines and analysis.</desc>
   </programme>
 </tv>
 ```
 
-The guide is cached in the browser (removed with **Remove guide**). It refreshes its now/next labels every 30 seconds. `xmltv.xml.gz` is not decompressed by the browser — use an uncompressed `.xml`, or a URL that serves it uncompressed.
+Two layouts: **List** (Now/Next with progress) and **Timeline** (6-hour window, live programme highlighted, now marker, horizontal scroll). Chips filter by category; search filters too. Guide data is cached in the browser and removed with **Remove guide**.
 
 ---
 
-## Continue watching
+## Recording
 
-The last 30 tuned channels are kept as a **Continue watching** strip above the grid on the All channels view. Click a tile to jump back; **Clear** empties it. History is also available as a sidebar view.
+The record button appears in the player bar when a channel is tuned.
+
+- Same-origin streams are captured directly from the video element.
+- **Cross-origin streams cannot be captured** by browsers (media is "tainted"), so OpenTV asks the browser for **screen/tab capture** instead: pick this tab in the picker. Audio is included when the browser allows it.
+- Recordings download as `.webm` (or `.mp4` where the browser only offers that). Stopping or changing channel finishes the file.
+- Recording is for personal use of content you are entitled to watch; it does not bypass DRM or paywalls.
 
 ---
 
 ## Controls
 
-| Action | Remote / keyboard |
+| Action | Default |
 | --- | --- |
 | Move between channels | Arrow keys |
 | Play focused channel | Enter |
 | Back / close player | Esc |
-| Jump to channel number | type `123`, then Enter (or wait) |
+| Channel number | `0–9` then Enter, or `N` for the number pad |
 | Search | `/` or `Ctrl/⌘ + K` |
-| Play / pause | Space or `K` |
+| Play / pause | Space |
 | Volume | ↑ / ↓ in the player |
-| Previous / next channel | `Page Up` / `Page Down` |
+| Previous / next channel | `PgUp` / `PgDn` |
 | Mute | `M` |
 | Fullscreen | `F` |
-| Favourite | `S` on a focused card |
+| Favourite | `S` |
 | Hide player chrome | `I` |
 
-In the TV guide, ↑/↓ moves between channels and Enter tunes. Mouse and touch work everywhere too.
+Media remote buttons (play/pause, next, previous) work where the browser exposes them. Every action above except the arrow/Enter/Esc navigation can be **rebound in Settings → Remote keys**: click a field, press the key, done. Arrow keys, Enter and Esc stay reserved for navigation.
 
 ---
 
 ## Settings
 
-- **Hide adult / 18+ categories** — on by default. Matches adult keywords in group and channel names. It only ever hides entries that came from *your* playlists; the app ships no such content.
-- **Show unsupported streams** — reveal `rtmp://`, `rtsp://`, `udp://` entries you can't actually play.
-- **Channel numbers** — show numbers on cards and enable number-jump.
-- **Autoplay on tune** — start playback immediately.
-- **TV mode** — larger UI for couch distance.
-- **Clear favourites & history**, **Reset to demo playlist**.
+- **Hide adult / 18+ categories** — on by default; filters adult keywords in names/groups from *your* playlists only.
+- **Show unsupported streams** — reveal `rtmp://`/`rtsp://`/`udp://` entries.
+- **Channel numbers**, **autoplay**, **TV mode**.
+- **Remote keys** — rebind or reset.
+- **Remove guide**, **reset to demo**, **clear favourites & history**.
 
-Favourites, history, settings, playlists and the guide are stored per browser, on the device.
+Favourites, history, settings, playlists and guide are stored per browser, on the device. Nothing is sent to this server.
 
 ---
 
-## Known limits (worth reading)
+## Limits (worth reading)
 
-- **CORS.** The browser can only fetch a stream if the server allows it. Many IPTV providers block browser playback; those channels show a clear error instead of hanging. Downloading a provider playlist as a file does not bypass this — the *stream* still has to allow it.
-- **DRM.** Widevine/FairPlay-protected services (Netflix, most pay-TV apps) cannot be played from a playlist URL. This player handles open HLS/MP4.
-- **No transcoding.** The browser must support the codec. H.264/AAC works everywhere; some HEVC/AC-3 channels will not, depending on the device.
-- **Guide scope.** XMLTV now/next only: no reminders, no recording, no catch-up, and no gzip.
+- **CORS.** A stream can only be played if its server allows browser access. Many IPTV providers block it; the app reports that instead of hanging. This is not bypassed by downloading the playlist.
+- **DRM.** Widevine/FairPlay services cannot be played from a playlist URL.
+- **Codecs.** H.264/AAC works everywhere; some HEVC/AC-3 channels won't play depending on the device.
+- **Recording** is limited by the browser's capture rules described above; it is not a DVR and cannot record DRM or tainted media directly.
+- **Guide** is XMLTV now/next only: no reminders, catch-up or gzip.
 - **Not a content source.** Nothing here circumvents paywalls, logins or geographic restrictions.
 
 ---
@@ -131,10 +140,14 @@ Favourites, history, settings, playlists and the guide are stored per browser, o
 | File | Purpose |
 | --- | --- |
 | `index.html` | App shell, dialogs, player |
-| `styles.css` | Dark TV-first UI, responsive down to phones |
-| `app.js` | Library, filtering, EPG, player, keyboard/remote handling |
-| `m3u.js` | Standalone M3U/M3U8 parser |
-| `sample-playlist.m3u` | Legal example playlist |
+| `styles.css` | Dark TV-first UI |
+| `app.js` | Library, guide, player, recording, remote handling |
+| `m3u.js` | M3U/M3U8 parser |
 | `serve.js` | Zero-dependency static server |
+| `sw.js` | Offline app-shell service worker |
+| `manifest.webmanifest`, `icon*.svg` | PWA install metadata |
+| `build.mjs` | Single-file build (`dist/opentv.html`) |
+| `Dockerfile` | Container image |
+| `sample-playlist.m3u` | Legal example playlist |
 
-Player engine: [hls.js](https://github.com/video-dev/hls.js) from a CDN for HLS on browsers without native support; Safari/WebKit uses its native player. Everything else is plain HTML/CSS/JS — no build step, no framework, no tracking.
+Player engine: [hls.js](https://github.com/video-dev/hls.js) (Apache-2.0), loaded from a CDN or inlined by the build. Everything else is plain HTML/CSS/JS — no framework, no build step required, no tracking.
