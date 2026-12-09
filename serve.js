@@ -106,7 +106,11 @@ function handleRelay(req, res, params) {
     return;
   }
 
-  const headers = { 'User-Agent': 'OpenTV local relay', 'Accept': '*/*' };
+  const headers = {
+    'User-Agent': String(req.headers['user-agent'] || 'Mozilla/5.0 (compatible; OpenTV local relay)').slice(0, 300),
+    'Accept': '*/*'
+  };
+  if (req.headers['accept-language']) headers['Accept-Language'] = String(req.headers['accept-language']).slice(0, 200);
   if (req.headers.range) headers.Range = String(req.headers.range);
 
   const ctrl = new AbortController();

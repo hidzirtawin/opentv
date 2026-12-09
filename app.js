@@ -92,6 +92,30 @@
     return relayBase ? relayBase + encodeURIComponent(url) : url;
   }
 
+  // http:// always needs the relay. https:// is tried directly first so a
+  // provider that dislikes the relay's request still plays; the relay is the
+  // fallback for https sources that block browser CORS.
+  function streamSources(url) {
+    if (!relayBase) return [url];
+    if (/^http:\/\//i.test(url)) return [playableUrl(url)];
+    return [url, playableUrl(url)];
+  }
+
+  function preferredSource(url) {
+    return relayBase && /^http:\/\//i.test(url) ? playableUrl(url) : url;
+  }
+
+  function sourceHost(src) {
+    try { return new URL(src).hostname; } catch (e) { return ''; }
+  }
+
+  function hlsErrorDetail(data) {
+    var code = data && data.response && data.response.code;
+    var detail = data && data.details ? String(data.details) : '';
+    var host = sourceHost((data && (data.url || (data.frag && (data.frag.url || data.frag.baseurl)))) || '');
+    return [code ? 'HTTP ' + code : '', detail, host].filter(Boolean).join(' · ');
+  }
+
   var COUNTRY_LANG = {
     'United States': 'English', 'United Kingdom': 'English', 'Canada': 'English', 'Australia': 'English',
     'Ireland': 'English', 'New Zealand': 'English', 'South Africa': 'English', 'Singapore': 'English',
@@ -247,6 +271,10 @@
   var hls = null;
   var retries = 0;
   var retryTimer = 0;
+  var streamAttempts = [];
+  var streamAttempt = 0;
+  var attachGen = 0;
+  var lastErrorDetail = '';
   var stageIdleTimer = 0;
   var numBuf = '';
   var numTimer = 0;
@@ -2010,15 +2038,16 @@
 
   function scheduleRetry(ch) {
     if (retries >= 3) {
-      showError('This stream did not load. Many public playlists block playback from a browser (CORS), ' +
-        'or the channel is offline. ' +
+      var detail = lastErrorDetail ? ' (' + lastErrorDetail + ')' : '';
+      showError('This stream did not load' + detail + '. Many playlists block playback from a browser (CORS), ' +
+        'the link may be offline, or it needs a login/referer. ' +
         (relayBase
-          ? 'Even the local relay could not reach it — try another channel or source.'
-          : 'Run OpenTV from its own server (node serve.js or Docker) to route http:// and CORS-blocked streams through the local relay.'));
+          ? 'The local relay could not fetch it either — try another channel or source.'
+          : 'Run OpenTV from its own server (node serve.js or Docker) to retry http:// and CORS-blocked streams through the local relay.'));
       return;
     }
     retries++;
-    setStatus('Reconnecting… (' + retries + '/3)');
+    setStatus('Reconnecting… (' + retries + '/3)' + (lastErrorDetail ? ' · ' + lastErrorDetail : ''));
     clearTimeout(retryTimer);
     retryTimer = setTimeout(function () { attach(ch, true); }, 1000 * retries);
   }
@@ -2028,21 +2057,55 @@
     destroyHls();
     clearTimeout(retryTimer);
     clearError();
-    if (!isRetry) retries = 0;
+    if (!isRetry) {
+      retries = 0;
+      lastErrorDetail = '';
+    }
 
     video.pause();
     video.removeAttribute('src');
     try { video.load(); } catch (e) { /* ignore */ }
     setStatus('Connecting…');
 
-    var url = ch.url;
+    streamAttempts = streamSources(ch.url);
+    streamAttempt = 0;
+    attachSource(ch);
+  }
+
+  function attachSource(ch) {
+    destroyHls();
+    attachGen++;
+    var myGen = attachGen;
+    var url = streamAttempts[streamAttempt] || ch.url;
+    var hasFallback = streamAttempt < streamAttempts.length - 1;
     var nativeHls = !!video.canPlayType('application/vnd.apple.mpegurl');
-    var isFile = /\.(mp4|m4v|webm|ogv|ogg|mp3|aac|mov)(\?|#|$)/i.test(url);
+    // Check the original URL: a relay URL has no file extension.
+    var isFile = /\.(mp4|m4v|webm|ogv|ogg|mp3|aac|mov)(\?|#|$)/i.test(ch.url);
+
+    function failed(detail) {
+      if (current !== ch || myGen !== attachGen) return;
+      if (detail) lastErrorDetail = detail;
+      if (hasFallback) {
+        streamAttempt++;
+        setStatus('Trying the local relay…');
+        attachSource(ch);
+        return;
+      }
+      scheduleRetry(ch);
+    }
+
+    function loaded() {
+      if (current !== ch || myGen !== attachGen) return;
+      lastErrorDetail = '';
+      setStatus('');
+      clearError();
+      if (settings.autoplay) video.play().catch(function () { /* user gesture needed */ });
+    }
 
     if (!isFile && !nativeHls && window.Hls && window.Hls.isSupported()) {
       // HLS.js path — also used for URLs without a recognisable extension,
       // since most IPTV endpoints serve HLS.
-      hls = new window.Hls({
+      var myHls = new window.Hls({
         enableWorker: true,
         lowLatencyMode: false,
         backBufferLength: 30,
@@ -2050,33 +2113,40 @@
         manifestLoadingTimeOut: 15000,
         fragLoadingTimeOut: 25000
       });
-      hls.loadSource(playableUrl(url));
-      hls.attachMedia(video);
+      hls = myHls;
+      myHls.loadSource(url);
+      myHls.attachMedia(video);
 
-      hls.on(window.Hls.Events.MANIFEST_PARSED, function () {
-        setStatus('');
-        clearError();
-        if (settings.autoplay) video.play().catch(function () { /* user gesture needed */ });
-      });
+      myHls.on(window.Hls.Events.MANIFEST_PARSED, loaded);
 
-      hls.on(window.Hls.Events.ERROR, function (evt, data) {
-        if (!data || !data.fatal) return;
+      myHls.on(window.Hls.Events.ERROR, function (evt, data) {
+        if (myGen !== attachGen || !data || !data.fatal) return;
         if (data.type === window.Hls.ErrorTypes.MEDIA_ERROR) {
-          try { hls.recoverMediaError(); return; } catch (e) { /* fall through */ }
+          try { myHls.recoverMediaError(); return; } catch (e) { /* fall through */ }
         }
-        scheduleRetry(ch);
+        if (window.console && console.warn) {
+          console.warn('[OpenTV] stream error', {
+            host: sourceHost(url),
+            code: data.response && data.response.code,
+            details: data.details
+          });
+        }
+        failed(hlsErrorDetail(data));
       });
     } else {
-      video.src = playableUrl(url);
+      video.src = url;
       video.addEventListener('loadeddata', function onLoaded() {
         video.removeEventListener('loadeddata', onLoaded);
-        setStatus('');
-        clearError();
-        if (settings.autoplay) video.play().catch(function () { /* user gesture needed */ });
+        loaded();
       });
       video.addEventListener('error', function onErr() {
         video.removeEventListener('error', onErr);
-        scheduleRetry(ch);
+        if (myGen !== attachGen) return;
+        var code = video.error ? video.error.code : 0;
+        if (window.console && console.warn) {
+          console.warn('[OpenTV] media element error', { host: sourceHost(url), code: code });
+        }
+        failed(code ? 'media error ' + code : '');
       });
       video.load();
     }
@@ -2569,7 +2639,7 @@
         capLevelToPlayerSize: true,
         startLevel: 0
       });
-      h.loadSource(playableUrl(ch.url));
+      h.loadSource(preferredSource(ch.url));
       h.attachMedia(v);
       h.on(window.Hls.Events.MANIFEST_PARSED, ok);
       h.on(window.Hls.Events.ERROR, function (evt, data) {
@@ -2577,7 +2647,7 @@
       });
       preview.hls = h;
     } else {
-      v.src = playableUrl(ch.url);
+      v.src = preferredSource(ch.url);
       v.addEventListener('loadeddata', ok, { once: true });
       v.addEventListener('error', fail, { once: true });
       v.load();
@@ -2714,7 +2784,7 @@
         manifestLoadingTimeOut: 15000,
         fragLoadingTimeOut: 25000
       });
-      h.loadSource(playableUrl(ch.url));
+      h.loadSource(preferredSource(ch.url));
       h.attachMedia(v);
       h.on(window.Hls.Events.MANIFEST_PARSED, ok);
       h.on(window.Hls.Events.ERROR, function (evt, data) {
@@ -2726,7 +2796,7 @@
       });
       t.hls = h;
     } else {
-      v.src = playableUrl(ch.url);
+      v.src = preferredSource(ch.url);
       var onLoaded = function () {
         v.removeEventListener('loadeddata', onLoaded);
         ok();
@@ -3491,11 +3561,6 @@
       }
       loadFromUrl(url);
     });
-    $('#pl-demo').addEventListener('click', function () {
-      loadDemo();
-      closeDialog('#dlg-playlist');
-      toast('Demo playlist restored.');
-    });
     var fileInput = $('#pl-file');
     $('#drop').addEventListener('click', function () { fileInput.click(); });
     $('#drop').addEventListener('keydown', function (e) {
@@ -3617,7 +3682,6 @@
       saveSettings();
       toast(settings.tv ? 'TV mode on — larger text and focus rings.' : 'TV mode off.');
     });
-    $('#set-reset-playlist').addEventListener('click', function () { loadDemo(); syncSettingsUI(); closeDialog('#dlg-settings'); });
     $('#set-clear').addEventListener('click', function () {
       store.favourites = [];
       store.recents = [];

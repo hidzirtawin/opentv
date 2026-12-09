@@ -5,7 +5,7 @@
 
 'use strict';
 
-var CACHE = 'opentv-shell-v4';
+var CACHE = 'opentv-shell-v5';
 var ASSETS = [
   './',
   'index.html',
@@ -46,6 +46,7 @@ self.addEventListener('fetch', function (event) {
   var url;
   try { url = new URL(req.url); } catch (e) { return; }
   if (url.origin !== location.origin) return;          // CDN / streams: passthrough
+  if (url.pathname === '/__relay') return;              // local relay: never cached
   if (url.pathname.indexOf('/media/') === 0 || url.pathname.indexOf('/api/') === 0) return;
   if (req.headers.has('range')) return;                 // media range requests
 

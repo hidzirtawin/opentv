@@ -75,7 +75,7 @@ Open **Playlist** and add sources however you like:
 }
 ```
 
-Playlists are merged and duplicates (same name + URL) are skipped. Each loaded source lists its channel count with a ✕ to remove it. **Reset to demo playlist** clears everything.
+Playlists are merged and duplicates (same name + URL) are skipped. Each loaded source lists its channel count with a ✕ to remove it.
 
 ### Xtream Codes
 
@@ -122,7 +122,7 @@ This is deliberately **not** a public URL proxy — it only serves files inside 
 `node serve.js` and the Docker image include a small same-origin relay at `/__relay?url=…`. When the page is served by that server:
 
 - `http://` streams are fetched by the server, so an HTTPS page has no mixed-content block;
-- sources that omit `Access-Control-Allow-Origin` still play, because the browser only talks to your own server;
+- sources that omit `Access-Control-Allow-Origin` still play, because the browser only talks to your own server — HTTPS channels are tried directly first and retried through the relay if the browser blocks them;
 - HLS manifests are rewritten so variants, segments, init maps and keys all come back through the relay;
 - byte ranges are passed through, so MP4 seeking works.
 
@@ -210,7 +210,7 @@ Media remote buttons (play/pause, next, previous) work where the browser exposes
 - **Show unsupported streams** — reveal `rtmp://`/`rtsp://`/`udp://` entries.
 - **Channel numbers**, **autoplay**, **live previews**, **TV mode**, **playback rate**.
 - **Remote keys** — rebind or reset.
-- **Remove guide**, **reset to demo**, **clear favourites & history**.
+- **Remove guide**, **clear favourites & history**.
 
 Category visibility is managed in the **Filters & categories** dialog (top bar). Favourites, history, settings, playlists and guide are stored per browser, on the device. Nothing is sent to this server.
 
