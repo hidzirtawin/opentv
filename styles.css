@@ -1719,3 +1719,63 @@ details.bulk .row { margin: 8px 0 12px; }
   letter-spacing: 0.08em;
   text-transform: uppercase;
 }
+
+/* ------------------------------------------------- adult filter controls */
+
+.setting-block {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--line);
+}
+.setting-block .switch-text { flex: 1 1 240px; }
+.adult-seg { flex: 0 0 auto; }
+.adult-seg .seg-btn { min-width: 54px; }
+
+.g-adult {
+  flex: 0 0 auto;
+  margin-left: 6px;
+  padding: 0 4px;
+  border-radius: 4px;
+  border: 1px solid rgba(255, 107, 107, 0.35);
+  color: #ffb4b4;
+  font-size: 0.6rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+
+.row.xt-cred { display: flex; gap: 10px; }
+.row.xt-cred .field { flex: 1 1 0; margin: 0; }
+
+.filters {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin: 0 0 14px;
+}
+.filters select {
+  height: 34px;
+  padding: 0 30px 0 10px;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  background-color: rgba(255, 255, 255, 0.04);
+  color: var(--text);
+  font: inherit;
+  font-size: 0.8rem;
+  outline: none;
+  max-width: 230px;
+}
+.filters select:focus { border-color: rgba(53, 224, 161, 0.55); box-shadow: 0 0 0 3px rgba(53, 224, 161, 0.1); }
+.filters .link-btn { margin-left: 2px; }
+
+.rate-btn {
+  width: 46px;
+  font-size: 0.78rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+}

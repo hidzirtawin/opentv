@@ -85,6 +85,67 @@
 
   function isSupported(url) { return /^https?:\/\//i.test(url || ''); }
 
+  var COUNTRY_LANG = {
+    'United States': 'English', 'United Kingdom': 'English', 'Canada': 'English', 'Australia': 'English',
+    'Ireland': 'English', 'New Zealand': 'English', 'South Africa': 'English', 'Singapore': 'English',
+    'Nigeria': 'English', 'Kenya': 'English', 'Ghana': 'English',
+    'Germany': 'German', 'Austria': 'German', 'Switzerland': 'German',
+    'France': 'French', 'Belgium': 'French', 'Luxembourg': 'French',
+    'Spain': 'Spanish', 'Mexico': 'Spanish', 'Argentina': 'Spanish', 'Chile': 'Spanish',
+    'Colombia': 'Spanish', 'Peru': 'Spanish', 'Venezuela': 'Spanish', 'Uruguay': 'Spanish',
+    'Brazil': 'Portuguese', 'Portugal': 'Portuguese',
+    'Italy': 'Italian', 'Netherlands': 'Dutch', 'Sweden': 'Swedish', 'Norway': 'Norwegian',
+    'Denmark': 'Danish', 'Finland': 'Finnish', 'Iceland': 'Icelandic',
+    'Poland': 'Polish', 'Czechia': 'Czech', 'Czech Republic': 'Czech', 'Slovakia': 'Slovak',
+    'Hungary': 'Hungarian', 'Romania': 'Romanian', 'Bulgaria': 'Bulgarian', 'Greece': 'Greek',
+    'Cyprus': 'Greek', 'Turkey': 'Turkish', 'Russia': 'Russian', 'Ukraine': 'Ukrainian',
+    'India': 'Hindi', 'Pakistan': 'Urdu', 'Bangladesh': 'Bengali', 'Sri Lanka': 'Sinhala',
+    'Indonesia': 'Indonesian', 'Malaysia': 'Malay', 'Philippines': 'Filipino', 'Thailand': 'Thai',
+    'Vietnam': 'Vietnamese', 'Japan': 'Japanese', 'South Korea': 'Korean', 'China': 'Chinese',
+    'Taiwan': 'Chinese', 'Hong Kong': 'Chinese',
+    'Israel': 'Hebrew', 'Saudi Arabia': 'Arabic', 'United Arab Emirates': 'Arabic', 'Qatar': 'Arabic',
+    'Egypt': 'Arabic', 'Morocco': 'Arabic', 'Algeria': 'Arabic', 'Tunisia': 'Arabic',
+    'Lebanon': 'Arabic', 'Jordan': 'Arabic', 'Kuwait': 'Arabic', 'Iraq': 'Arabic',
+    'Iran': 'Persian', 'Albania': 'Albanian', 'Serbia': 'Serbian', 'Croatia': 'Croatian',
+    'Slovenia': 'Slovenian', 'Bosnia and Herzegovina': 'Bosnian', 'North Macedonia': 'Macedonian',
+    'Estonia': 'Estonian', 'Latvia': 'Latvian', 'Lithuania': 'Lithuanian', 'Malta': 'Maltese',
+    'Ethiopia': 'Amharic'
+  };
+
+  var CODE_COUNTRY = {
+    us: 'United States', uk: 'United Kingdom', gb: 'United Kingdom', ca: 'Canada', au: 'Australia',
+    ie: 'Ireland', nz: 'New Zealand', za: 'South Africa', sg: 'Singapore', ng: 'Nigeria', ke: 'Kenya',
+    gh: 'Ghana', de: 'Germany', at: 'Austria', ch: 'Switzerland', fr: 'France', be: 'Belgium',
+    lu: 'Luxembourg', es: 'Spain', mx: 'Mexico', ar: 'Argentina', cl: 'Chile', co: 'Colombia',
+    pe: 'Peru', ve: 'Venezuela', uy: 'Uruguay', br: 'Brazil', pt: 'Portugal', it: 'Italy',
+    nl: 'Netherlands', se: 'Sweden', no: 'Norway', dk: 'Denmark', fi: 'Finland', is: 'Iceland',
+    pl: 'Poland', cz: 'Czechia', sk: 'Slovakia', hu: 'Hungary', ro: 'Romania', bg: 'Bulgaria',
+    gr: 'Greece', cy: 'Cyprus', tr: 'Turkey', ru: 'Russia', ua: 'Ukraine', in: 'India',
+    pk: 'Pakistan', bd: 'Bangladesh', lk: 'Sri Lanka', id: 'Indonesia', my: 'Malaysia',
+    ph: 'Philippines', th: 'Thailand', vn: 'Vietnam', jp: 'Japan', kr: 'South Korea', cn: 'China',
+    tw: 'Taiwan', hk: 'Hong Kong', il: 'Israel', sa: 'Saudi Arabia', ae: 'United Arab Emirates',
+    qa: 'Qatar', eg: 'Egypt', ma: 'Morocco', dz: 'Algeria', tn: 'Tunisia', lb: 'Lebanon',
+    jo: 'Jordan', kw: 'Kuwait', iq: 'Iraq', ir: 'Iran', al: 'Albania', rs: 'Serbia', hr: 'Croatia',
+    si: 'Slovenia', ba: 'Bosnia and Herzegovina', mk: 'North Macedonia', ee: 'Estonia', lv: 'Latvia',
+    lt: 'Lithuania', mt: 'Malta', et: 'Ethiopia'
+  };
+
+  function countryOf(c) {
+    var first = String(c.group || '').split(';')[0].trim();
+    if (COUNTRY_LANG[first]) return first;
+    var m = /\.([a-z]{2})$/i.exec(c.tvgId || '');
+    if (m) {
+      var name = CODE_COUNTRY[m[1].toLowerCase()];
+      if (name) return name;
+    }
+    return '';
+  }
+
+  function languageOf(c) {
+    var co = countryOf(c);
+    return (co && COUNTRY_LANG[co]) || '';
+  }
+
   var DEMO = [
     { name: 'DW English', group: 'News', url: 'https://dwamdstream102.akamaized.net/hls/live/2015525/dwstream102/index.m3u8' },
     { name: 'Tagesschau 24', group: 'News', url: 'https://tagesschau.akamaized.net/hls/live/2020115/tagesschau/tagesschau_1/master.m3u8' },
@@ -121,17 +182,22 @@
 
   var settings = Object.assign({
     hideAdult: true,
+    adultMode: 'hide',
     showUnsupported: false,
     numbers: true,
     autoplay: true,
     previews: true,
     tv: false,
     guideMode: 'list',
+    playbackRate: 1,
     keys: Object.assign({}, DEFAULT_KEYS)
   }, readJSON(KEYS.settings, {}));
 
   settings.keys = Object.assign({}, DEFAULT_KEYS, settings.keys || {});
   if (settings.guideMode !== 'timeline') settings.guideMode = 'list';
+  if (!settings.adultMode) settings.adultMode = settings.hideAdult === false ? 'show' : 'hide';
+  if (['hide', 'show', 'only'].indexOf(settings.adultMode) === -1) settings.adultMode = 'hide';
+  if ([0.5, 0.75, 1, 1.25, 1.5, 2].indexOf(settings.playbackRate) === -1) settings.playbackRate = 1;
 
   var store = {
     sources: [],
@@ -139,7 +205,9 @@
     favourites: readJSON(KEYS.favs, []),
     recents: readJSON(KEYS.recents, []),
     view: 'all',
-    query: ''
+    query: '',
+    country: '',
+    language: ''
   };
   store.favourites = Array.isArray(store.favourites) ? store.favourites : [];
   store.recents = Array.isArray(store.recents) ? store.recents : [];
@@ -197,6 +265,8 @@
   var playerFav = $('#btn-fav');
   var clock = $('#clock');
   var btnRecord = $('#btn-record');
+  var btnSpeed = $('#btn-speed');
+  var btnCast = $('#btn-cast');
   var recBadge = $('#rec-badge');
   var recTime = $('#rec-time');
   var keypad = $('#keypad');
@@ -258,11 +328,22 @@
 
   function channelById(id) { return channelMap[id] || null; }
 
+  function contentAllowed(c) {
+    if (settings.adultMode === 'hide' && c.adult) return false;
+    if (settings.adultMode === 'only' && !c.adult) return false;
+    return true;
+  }
+
+  function adultCount() {
+    return store.channels.filter(function (c) {
+      return c.adult && (settings.showUnsupported || c.supported);
+    }).length;
+  }
+
   function baseChannels() {
     return store.channels.filter(function (c) {
       if (!settings.showUnsupported && !c.supported) return false;
-      if (settings.hideAdult && c.adult) return false;
-      return true;
+      return contentAllowed(c);
     });
   }
 
@@ -288,6 +369,8 @@
       list = store.recents.map(function (id) {
         return base.filter(function (c) { return c.id === id; })[0];
       }).filter(Boolean);
+    } else if (store.view === 'adult') {
+      list = base.filter(function (c) { return c.adult; });
     } else if (store.view.indexOf('group:') === 0) {
       var g = store.view.slice(6);
       list = base.filter(function (c) { return c.group === g; });
@@ -295,7 +378,44 @@
       list = base.slice();
     }
 
-    return list.filter(matchesQuery);
+    return list.filter(matchesQuery).filter(function (c) {
+      if (store.country && countryOf(c) !== store.country) return false;
+      if (store.language && languageOf(c) !== store.language) return false;
+      return true;
+    });
+  }
+
+  function refreshGeoFilters() {
+    var host = $('#filters');
+    if (!host) return;
+
+    var countries = Object.create(null);
+    var langs = Object.create(null);
+    baseChannels().forEach(function (c) {
+      var co = countryOf(c);
+      if (co) countries[co] = (countries[co] || 0) + 1;
+      var lg = languageOf(c);
+      if (lg) langs[lg] = (langs[lg] || 0) + 1;
+    });
+
+    var countrySel = $('#filter-country');
+    var langSel = $('#filter-language');
+
+    function fill(sel, allLabel, values, current, clear) {
+      sel.textContent = '';
+      sel.appendChild(el('option', { value: '', text: allLabel }));
+      Object.keys(values).sort().forEach(function (v) {
+        sel.appendChild(el('option', { value: v, text: v + ' (' + fmt(values[v]) + ')' }));
+      });
+      if (current && values[current]) sel.value = current;
+      else { sel.value = ''; clear(); }
+    }
+
+    fill(countrySel, 'All countries', countries, store.country, function () { store.country = ''; });
+    fill(langSel, 'All languages', langs, store.language, function () { store.language = ''; });
+
+    host.hidden = !Object.keys(countries).length;
+    $('#filter-clear').hidden = !store.country && !store.language;
   }
 
   /* ------------------------------------------------------------------- EPG */
@@ -464,6 +584,8 @@
       return all.some(function (c) { return c.id === id; });
     }).length, '★');
     item('recent', 'Recently watched', store.recents.length, '◷');
+    var adultN = adultCount();
+    if (settings.adultMode !== 'hide' && adultN) item('adult', 'Adult · 18+', adultN, '18');
     if (epg) item('guide', 'TV guide', epgChannelCount(), '▤');
 
     var order = Object.keys(counts).sort(function (a, b) {
@@ -546,6 +668,7 @@
     var label = 'All channels';
     if (store.view === 'fav') label = 'Favourites';
     else if (store.view === 'recent') label = 'Recently watched';
+    else if (store.view === 'adult') label = 'Adult channels · 18+';
     else if (store.view === 'guide') label = 'TV guide';
     else if (store.view.indexOf('group:') === 0) label = store.view.slice(6);
     viewTitle.textContent = label;
@@ -570,8 +693,7 @@
       .filter(function (c) {
         if (!c) return false;
         if (!settings.showUnsupported && !c.supported) return false;
-        if (settings.hideAdult && c.adult) return false;
-        return true;
+        return contentAllowed(c);
       }).slice(0, 10);
 
     if (!items.length) { resume.hidden = true; return; }
@@ -604,7 +726,8 @@
 
     var name = el('span', { class: 'g-name' },
       el('span', { class: 'g-num', text: String(c.num).padStart(3, '0') }),
-      el('span', { class: 'g-title', text: c.name })
+      el('span', { class: 'g-title', text: c.name }),
+      c.adult ? el('span', { class: 'g-adult', text: '18+' }) : null
     );
 
     var nowCell = el('span', { class: 'g-now' });
@@ -922,6 +1045,7 @@
 
   function refreshUI() {
     renderSidebar();
+    refreshGeoFilters();
     if (store.view === 'guide' && !epg) store.view = 'all';
     applyView();
     if ($('#dlg-playlist').open) renderSourceList();
@@ -1067,6 +1191,71 @@
         status.textContent = 'Could not load that playlist (' + err.message + '). ' +
           'The server may block browser requests (CORS) or the URL needs a login. Download the file and open it instead.';
       });
+  }
+
+  function addXtream() {
+    var status = $('#pl-status');
+    var host = $('#xt-host').value.trim().replace(/\/(player_api|get)\.php.*$/i, '').replace(/\/+$/, '');
+    var user = $('#xt-user').value.trim();
+    var pass = $('#xt-pass').value;
+
+    if (!/^https?:\/\//i.test(host) || !user || !pass) {
+      status.className = 'hint err';
+      status.textContent = 'Enter the server URL (with http/https), username and password.';
+      return;
+    }
+
+    status.className = 'hint';
+    status.textContent = 'Contacting the Xtream server…';
+
+    var base = host + '/player_api.php?username=' + encodeURIComponent(user) + '&password=' + encodeURIComponent(pass);
+
+    function api(extra) {
+      return fetch(base + extra, { credentials: 'omit', referrerPolicy: 'no-referrer' }).then(function (res) {
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        return res.json();
+      });
+    }
+
+    Promise.all([api(''), api('&action=get_live_categories'), api('&action=get_live_streams')]).then(function (out) {
+      var info = out[0], cats = out[1], streams = out[2];
+      if (info && info.user_info && String(info.user_info.auth) === '0') {
+        throw new Error('the provider rejected those credentials');
+      }
+
+      var catMap = Object.create(null);
+      (Array.isArray(cats) ? cats : []).forEach(function (c) { catMap[c.category_id] = c.category_name; });
+
+      var list = (Array.isArray(streams) ? streams : []).filter(function (s) { return s && s.stream_id; });
+      if (!list.length) throw new Error('no live channels were returned');
+
+      var raw = list.map(function (s) {
+        return {
+          name: s.name || ('Channel ' + s.stream_id),
+          group: catMap[s.category_id] || 'Xtream live',
+          logo: s.stream_icon || '',
+          tvgId: s.epg_channel_id || '',
+          chno: Number(s.num) || 0,
+          url: host + '/live/' + encodeURIComponent(user) + '/' + encodeURIComponent(pass) + '/' + s.stream_id + '.m3u8'
+        };
+      });
+
+      var r = addSource(hostLabel(host) + ' (Xtream)', 'xtream', raw);
+      $('#xt-host').value = '';
+      $('#xt-user').value = '';
+      $('#xt-pass').value = '';
+      status.className = 'hint ok';
+      status.textContent = 'Added ' + fmt(r.added) + ' live channels from Xtream' +
+        (r.dupes ? ' (' + fmt(r.dupes) + ' duplicates skipped)' : '') + '.';
+    }).catch(function (err) {
+      status.className = 'hint err';
+      var msg = err && err.message ? err.message : 'unknown error';
+      if (/Failed to fetch|NetworkError|Load failed/i.test(msg)) {
+        status.textContent = 'Could not reach that Xtream server from the browser. Many providers block web requests (CORS); add the provider’s M3U link instead.';
+      } else {
+        status.textContent = 'Xtream error: ' + msg;
+      }
+    });
   }
 
   function bulkSummary(added, dupes, okCount, total, fails) {
@@ -1353,6 +1542,8 @@
     saveLibrary();
     renderSidebar();
     applyView();
+    refreshGeoFilters();
+    updateRateUI();
   }
 
   function openProfile(profile) {
@@ -1495,6 +1686,8 @@
   function stageUI() {
     if (!current) return;
     btnRecord.hidden = !canRecord();
+    if (btnCast) btnCast.hidden = !('remote' in video);
+    updateRateUI();
     stageName.textContent = current.name;
     stageGroup.textContent = current.group + (current.adult ? ' · 18+' : '');
     if (current.logo) {
@@ -1525,6 +1718,7 @@
     destroyPreview();
     var wasSame = current && current.id === ch.id;
     current = ch;
+    video.playbackRate = settings.playbackRate;
     tunedList = currentList.slice();
     if (!tunedList.some(function (c) { return c.id === ch.id; })) tunedList.unshift(ch);
     addRecent(ch.id);
@@ -1591,6 +1785,26 @@
     toast(i > -1 ? 'Removed ' + (ch ? ch.name : 'channel') + ' from favourites' : 'Added ' + (ch ? ch.name : 'channel') + ' to favourites');
     if (store.view === 'fav') applyView();
     else renderSidebar();
+  }
+
+  var PLAYBACK_RATES = [0.5, 0.75, 1, 1.25, 1.5, 2];
+
+  function rateLabel(rate) {
+    return (Number.isInteger(rate) ? String(rate) : String(rate)) + '×';
+  }
+
+  function updateRateUI() {
+    if (!btnSpeed) return;
+    btnSpeed.textContent = rateLabel(settings.playbackRate);
+    btnSpeed.setAttribute('aria-label', 'Playback speed ' + rateLabel(settings.playbackRate));
+  }
+
+  function cycleRate() {
+    var i = PLAYBACK_RATES.indexOf(settings.playbackRate);
+    settings.playbackRate = PLAYBACK_RATES[(i < 0 ? 2 : i + 1) % PLAYBACK_RATES.length];
+    video.playbackRate = settings.playbackRate;
+    updateRateUI();
+    saveSettings();
   }
 
   /* -------------------------------------------------------------- recording */
@@ -2512,8 +2726,8 @@
     var ch = store.channels.filter(function (c) { return c.num === n; })[0];
     if (!ch) { toast('No channel ' + n + '.'); return; }
     if (!ch.supported) { toast('Channel ' + n + ' uses a protocol this browser cannot play.'); return; }
-    if (ch.adult && settings.hideAdult) {
-      toast('Channel ' + n + ' is in a hidden category. Enable it in Settings to view.');
+    if (ch.adult && settings.adultMode === 'hide') {
+      toast('Channel ' + n + ' is flagged 18+ and hidden. Set Settings → Adult channels to Show or Only to view it.');
       return;
     }
     tune(ch);
@@ -2603,7 +2817,14 @@
   }
 
   function syncSettingsUI() {
-    $('#set-adult').checked = settings.hideAdult;
+    var flagged = adultCount();
+    var adultLabel = $('#adult-count');
+    if (adultLabel) adultLabel.textContent = fmt(flagged) + ' channel' + (flagged === 1 ? '' : 's') + ' flagged by name or category.';
+    $$('#adult-mode .seg-btn').forEach(function (b) {
+      var on = b.dataset.mode === settings.adultMode;
+      b.classList.toggle('active', on);
+      b.setAttribute('aria-pressed', on ? 'true' : 'false');
+    });
     $('#set-unsupported').checked = settings.showUnsupported;
     $('#set-numbers').checked = settings.numbers;
     $('#set-autoplay').checked = settings.autoplay;
@@ -2611,11 +2832,10 @@
     $('#set-tv').checked = settings.tv;
     var info = $('#set-info');
     if (info) {
-      var adultCount = store.channels.filter(function (c) { return c.adult; }).length;
       var blockedCount = store.channels.filter(function (c) { return c.blockedHttps; }).length;
       info.textContent = fmt(store.channels.length) + ' channels from ' + store.sources.length +
-        (store.sources.length === 1 ? ' playlist' : ' playlists') + ' · ' + fmt(adultCount) +
-        ' in hidden/adult categories' + (blockedCount ? ' · ' + fmt(blockedCount) + ' http-only (blocked on HTTPS)' : '') +
+        (store.sources.length === 1 ? ' playlist' : ' playlists') + ' · ' + fmt(flagged) + ' flagged 18+' +
+        (blockedCount ? ' · ' + fmt(blockedCount) + ' http-only (blocked on HTTPS)' : '') +
         (epg ? ' · guide loaded' : ' · no guide');
     }
   }
@@ -2779,6 +2999,23 @@
       applyView();
     }, 120));
 
+    $('#filter-country').addEventListener('change', function (e) {
+      store.country = e.target.value;
+      $('#filter-clear').hidden = !store.country && !store.language;
+      applyView();
+    });
+    $('#filter-language').addEventListener('change', function (e) {
+      store.language = e.target.value;
+      $('#filter-clear').hidden = !store.country && !store.language;
+      applyView();
+    });
+    $('#filter-clear').addEventListener('click', function () {
+      store.country = '';
+      store.language = '';
+      refreshGeoFilters();
+      applyView();
+    });
+
     document.addEventListener('keydown', onKeyDown);
 
     // playlist dialog
@@ -2798,6 +3035,12 @@
           ' · M3U works in VLC, Kodi, TiviMate and Jellyfin; .json keeps source names for OpenTV.';
       }
       openDialog('#dlg-playlist');
+    });
+    $('#xt-add').addEventListener('click', addXtream);
+    ['xt-host', 'xt-user', 'xt-pass'].forEach(function (id) {
+      $('#' + id).addEventListener('keydown', function (e) {
+        if (e.key === 'Enter') { e.preventDefault(); addXtream(); }
+      });
     });
     $('#pl-load-url').addEventListener('click', function () {
       var url = $('#pl-url').value.trim();
@@ -2874,18 +3117,23 @@
       renderKeymap();
       openDialog('#dlg-settings');
     });
-    $('#set-adult').addEventListener('change', function (e) {
-      settings.hideAdult = e.target.checked;
-      saveSettings();
-      renderSidebar();
-      if (store.view.indexOf('group:') === 0 && !groupCounts()[store.view.slice(6)]) store.view = 'all';
-      applyView();
-      syncSettingsUI();
+    $$('#adult-mode .seg-btn').forEach(function (b) {
+      b.addEventListener('click', function () {
+        settings.adultMode = b.dataset.mode;
+        saveSettings();
+        if (settings.adultMode === 'hide' && store.view === 'adult') store.view = 'all';
+        if (store.view.indexOf('group:') === 0 && !groupCounts()[store.view.slice(6)]) store.view = 'all';
+        renderSidebar();
+        refreshGeoFilters();
+        applyView();
+        syncSettingsUI();
+      });
     });
     $('#set-unsupported').addEventListener('change', function (e) {
       settings.showUnsupported = e.target.checked;
       saveSettings();
       renderSidebar();
+      refreshGeoFilters();
       applyView();
       syncSettingsUI();
     });
@@ -2943,6 +3191,11 @@
     $('#pick-cancel').addEventListener('click', function () { endPick(-1); });
     $('#btn-fullscreen').addEventListener('click', toggleFullscreen);
     btnRecord.addEventListener('click', toggleRecording);
+    btnSpeed.addEventListener('click', cycleRate);
+    btnCast.addEventListener('click', function () {
+      if (!video.remote) { toast('Casting is not available in this browser.'); return; }
+      video.remote.prompt().catch(function () { toast('No cast device was selected.'); });
+    });
     $('#btn-retry').addEventListener('click', function () { if (current) { retries = 0; attach(current, true); } });
     $('#btn-reload-player').addEventListener('click', reloadApp);
     video.addEventListener('error', function () { if (current) scheduleRetry(current); });
@@ -3064,6 +3317,8 @@
 
     renderSidebar();
     applyView();
+    refreshGeoFilters();
+    updateRateUI();
     initMulti();
     bind();
     if (!canRecord()) btnRecord.hidden = true;

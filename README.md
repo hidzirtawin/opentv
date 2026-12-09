@@ -12,17 +12,19 @@ It is a player, not a content service. No channels are bundled except a handful 
 
 ## Features
 
-- **Merged playlists** — add several M3U/M3U8 sources by URL, single file, multiple files, or bulk URLs; duplicates are skipped, per-source channel counts and removal, provider `tvg-chno` numbering respected.
+- **Merged playlists** — M3U/M3U8 by URL, file, multiple files or bulk URLs, plus **Xtream Codes** logins (server + username + password) for live channels. Duplicates are skipped, sources can be removed, `tvg-chno` is respected.
 - **Suggested sources** — a server-side `playlists.json` catalog shown as one-click additions in the Playlist window.
 - **Player** — HLS via hls.js or native HLS, automatic retry, clear CORS/offline errors, previous/next channel.
 - **XMLTV guide** — Now/Next list or a scrollable timeline with a live "now" line; category chips, programme descriptions, 30-second refresh.
 - **Favourites & history** — star channels, continue-watching strip, recently watched view.
+- **Country & language filters** — derived from groups and `tvg-id`; pick a country or language to thin out a huge library.
+- **Adult filter** — Hide / Show / Only, with 18+ badges, a dedicated sidebar view and a count in Settings.
 - **Channel previews** — hover or focus a card for a silent live peek before tuning.
 - **Profiles** — save the whole library under a name and switch between local snapshots.
 - **Multi-view** — up to four live channels in one grid; arrows choose which tile has sound, Enter opens it full screen.
 - **Channel previews** — hover or focus a card and the channel plays silently in the thumbnail with a LIVE badge; it stops when you leave the card. Uses one extra stream connection at a time and can be turned off in Settings.
 - **Recording** — capture the playing channel to a `.webm` file (see limits below).
-- **TV ergonomics** — rebindable keys, on-screen number pad, media-key support, screen wake lock, fullscreen, `?tv=1` mode.
+- **TV ergonomics** — rebindable keys, on-screen number pad, media-key support, screen wake lock, fullscreen, `?tv=1` mode. Playback speed (0.5×–2×) and a cast/AirPlay button where the browser supports Remote Playback.
 - **Reload app** — a refresh button in the top bar (and on the player's error panel) reloads the shell and asks the service worker for a new version. Playlists and settings survive.
 - **Installable PWA** — offline app shell and fullscreen launch; single-file build for USB sticks.
 
@@ -72,6 +74,12 @@ Open **Playlist** and add sources however you like:
 ```
 
 Playlists are merged and duplicates (same name + URL) are skipped. Each loaded source lists its channel count with a ✕ to remove it. **Reset to demo playlist** clears everything.
+
+### Xtream Codes
+
+In **Playlist → Xtream login**, enter the server URL, username and password. The app calls `player_api.php` for live categories and streams and builds `…/live/<user>/<pass>/<id>.m3u8` entries. Credentials stay in this browser and appear inside those stream URLs — treat exports as passwords. Providers that block browser requests (CORS) will fail; use their M3U link instead.
+
+### M3U format
 
 ```m3u
 #EXTM3U
@@ -172,6 +180,7 @@ The record button appears in the player bar when a channel is tuned.
 | Favourite | `S` |
 | Hide player chrome | `I` |
 | Multi-view | `G` in the player, or the grid button |
+| Playback speed | the `1×` button in the player bar (0.5×–2×) |
 
 ### Multi-view
 
@@ -183,9 +192,9 @@ Media remote buttons (play/pause, next, previous) work where the browser exposes
 
 ## Settings
 
-- **Hide adult / 18+ categories** — on by default; filters adult keywords in names/groups from *your* playlists only.
+- **Adult / NSFW channels** — **Hide** (default), **Show** with 18+ badges, or **Only**. Classifies adult keywords in names/groups from *your* playlists and shows a flagged count.
 - **Show unsupported streams** — reveal `rtmp://`/`rtsp://`/`udp://` entries.
-- **Channel numbers**, **autoplay**, **live previews**, **TV mode**.
+- **Channel numbers**, **autoplay**, **live previews**, **TV mode**, **playback rate**.
 - **Remote keys** — rebind or reset.
 - **Remove guide**, **reset to demo**, **clear favourites & history**.
 
@@ -218,6 +227,8 @@ node health-check.mjs opentv-export.json --group "Sports" --limit 100 --concurre
 - **Recording** is limited by the browser's capture rules described above; it is not a DVR and cannot record DRM or tainted media directly.
 - **Guide** is XMLTV now/next only: no reminders, catch-up or gzip.
 - **Mixed content.** On the HTTPS site the browser blocks `http://` streams. They are badged `http` and can't be tuned there; play them from `http://localhost:8300` or run `health-check.mjs --https-upgrade` to rewrite hosts that support TLS.
+- **Xtream needs CORS.** The login API and streams must allow browser requests; many providers don't. The form reports that instead of pretending.
+- **Casting is best-effort.** The cast button uses the browser's Remote Playback API; availability and reliability depend on the browser, TV and stream format. A native wrapper is the dependable path.
 - **No CORS proxy.** If a provider blocks browser playback, the fix is at that server (send `Access-Control-Allow-Origin` on playlists *and* segments) or an external player — not a relay in this app. Files you own can be served same-origin from `media/`.
 - **Not a content source.** Nothing here circumvents paywalls, logins or geographic restrictions.
 

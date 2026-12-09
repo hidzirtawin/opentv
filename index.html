@@ -58,6 +58,12 @@
       <span id="view-count" class="count"></span>
     </div>
 
+    <div class="filters" id="filters" hidden>
+      <select id="filter-country" aria-label="Filter by country"></select>
+      <select id="filter-language" aria-label="Filter by language"></select>
+      <button class="link-btn" id="filter-clear" type="button">Clear filters</button>
+    </div>
+
     <div class="pick-banner" id="pick-banner" hidden>
       <span>Choose a channel for multi-view</span>
       <button class="btn ghost small" id="pick-cancel" type="button">Cancel</button>
@@ -107,6 +113,10 @@
       <button class="icon-btn" id="btn-fav" type="button" aria-label="Favourite">☆</button>
       <button class="icon-btn" id="btn-multi" type="button" aria-label="Multi-view (G)" title="Multi-view (G)">
         <svg viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="8" height="8" rx="1.6"/><rect x="13" y="3" width="8" height="8" rx="1.6"/><rect x="3" y="13" width="8" height="8" rx="1.6"/><rect x="13" y="13" width="8" height="8" rx="1.6"/></g></svg>
+      </button>
+      <button class="icon-btn rate-btn" id="btn-speed" type="button" aria-label="Playback speed">1×</button>
+      <button class="icon-btn" id="btn-cast" type="button" aria-label="Cast to a device" title="Cast / AirPlay" hidden>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M3 18h4M3 14a4 4 0 0 1 4 4M3 10a8 8 0 0 1 8 8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
       </button>
       <button class="icon-btn rec-btn" id="btn-record" type="button" aria-label="Record this channel" title="Record (personal use)" hidden>
         <span class="rec-dot" aria-hidden="true"></span>
@@ -234,6 +244,17 @@
       <span>or drop .m3u, .m3u8 or an OpenTV .json export here</span>
     </div>
 
+    <details class="bulk" id="xtream-box">
+      <summary>Xtream login — server, username, password</summary>
+      <p class="hint tiny">Adds live channels from an Xtream Codes provider. Credentials stay in this browser and are embedded in the stream URLs.</p>
+      <label class="field"><span>Server</span><input id="xt-host" type="url" placeholder="http://provider.example:8080" spellcheck="false"></label>
+      <div class="row xt-cred">
+        <label class="field"><span>Username</span><input id="xt-user" type="text" autocomplete="off" spellcheck="false"></label>
+        <label class="field"><span>Password</span><input id="xt-pass" type="password" autocomplete="off"></label>
+      </div>
+      <div class="row"><button class="btn primary" id="xt-add" type="button">Add Xtream</button></div>
+    </details>
+
     <details class="bulk">
       <summary>Bulk import — several playlist URLs</summary>
       <p class="hint tiny">One URL per line, up to 20. Each playlist is fetched and merged; failures are listed.</p>
@@ -294,14 +315,17 @@
     <button class="icon-btn" type="button" data-close aria-label="Close">✕</button>
   </div>
   <div class="dlg-body">
-    <label class="switch">
-      <input type="checkbox" id="set-adult">
-      <span class="switch-ui" aria-hidden="true"></span>
-      <span class="switch-text">
-        <strong>Hide adult / 18+ categories</strong>
-        <small>Filters groups and channel names marked adult. On by default.</small>
-      </span>
-    </label>
+    <div class="setting-block">
+      <div class="switch-text">
+        <strong>Adult / NSFW channels</strong>
+        <small id="adult-count">No channels flagged.</small>
+      </div>
+      <div class="seg adult-seg" id="adult-mode" role="group" aria-label="Adult channel filter">
+        <button class="seg-btn" type="button" data-mode="hide">Hide</button>
+        <button class="seg-btn" type="button" data-mode="show">Show</button>
+        <button class="seg-btn" type="button" data-mode="only">Only</button>
+      </div>
+    </div>
 
     <label class="switch">
       <input type="checkbox" id="set-unsupported">
