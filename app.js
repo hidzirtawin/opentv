@@ -153,7 +153,7 @@
     { name: 'DW Russian', group: 'News', url: 'https://dwamdstream110.akamaized.net/hls/live/2017971/dwstream110/master.m3u8' },
     { name: 'Tagesschau 24', group: 'News', url: 'https://tagesschau.akamaized.net/hls/live/2020115/tagesschau/tagesschau_1/master.m3u8' },
     { name: 'Bloomberg TV', group: 'News', url: 'https://www.bloomberg.com/media-manifest/streams/us.m3u8' },
-    { name: 'ABC News Live', group: 'News', url: 'https://abcnews-streams.akamaized.net/hls/live/2023560/abcnewshudson1/master.m3u8' },
+    { name: 'NBC News NOW', group: 'News', url: 'https://xumo-drct-nbcnn-ir8ze.fast.nbcuni.com/live/master.m3u8' },
     { name: 'CBS News', group: 'News', url: 'https://cbsn-us.cbsnstream.cbsnews.com/out/v1/55a8648e8f134e82a470f83d562deeca/master.m3u8' },
     { name: 'ABC News Australia', group: 'News', url: 'https://abc-news-dmd-streams-1.akamaized.net/out/v1/701126012d044971b3fa89406a440133/index.m3u8' },
     { name: 'TRT World', group: 'News', url: 'https://tv-trtworld.medya.trt.com.tr/master.m3u8' },
