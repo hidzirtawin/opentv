@@ -5,7 +5,7 @@
 
 'use strict';
 
-var CACHE = 'opentv-shell-v1';
+var CACHE = 'opentv-shell-v2';
 var ASSETS = [
   './',
   'index.html',
@@ -15,7 +15,9 @@ var ASSETS = [
   'manifest.webmanifest',
   'icon.svg',
   'icon-maskable.svg',
-  'sample-playlist.m3u'
+  'sample-playlist.m3u',
+  'test-streams.m3u',
+  'playlists.json'
 ];
 
 self.addEventListener('install', function (event) {

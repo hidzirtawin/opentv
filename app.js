@@ -64,8 +64,11 @@
   }
 
   function hostLabel(url) {
-    try { return new URL(url).hostname.replace(/^www\./, '') || 'playlist'; }
-    catch (e) { return 'playlist'; }
+    try {
+      var u = new URL(url, location.href);
+      if (u.protocol === 'file:') return 'local file';
+      return u.hostname.replace(/^www\./, '') || 'playlist';
+    } catch (e) { return 'playlist'; }
   }
 
   function clockTime(ms) {
@@ -85,11 +88,13 @@
   var DEMO = [
     { name: 'DW English', group: 'News', url: 'https://dwamdstream102.akamaized.net/hls/live/2015525/dwstream102/index.m3u8' },
     { name: 'Tagesschau 24', group: 'News', url: 'https://tagesschau.akamaized.net/hls/live/2020115/tagesschau/tagesschau_1/master.m3u8' },
+    { name: 'Bloomberg TV', group: 'News', url: 'https://www.bloomberg.com/media-manifest/streams/us.m3u8' },
+    { name: 'TRT World', group: 'News', url: 'https://tv-trtworld.medya.trt.com.tr/master.m3u8' },
     { name: 'NASA TV', group: 'Science', url: 'https://ntv1.akamaized.net/hls/live/2014075/NASA-NTV1-HLS/master.m3u8' },
-    { name: 'Big Buck Bunny', group: 'Demo · Animation', url: 'https://test-streams.mux.dev/x36xhzz/x36xhzz.m3u8' },
-    { name: 'Tears of Steel', group: 'Demo · Sci-Fi', url: 'https://demo.unified-streaming.com/k8s/features/stable/video/tears-of-steel/tears-of-steel.ism/.m3u8' },
-    { name: 'Angel One', group: 'Demo · Animation', url: 'https://storage.googleapis.com/shaka-demo-assets/angel-one-hls/hls.m3u8' },
-    { name: 'Test Pattern', group: 'Demo · Test pattern', url: 'https://test-streams.mux.dev/test_001/stream.m3u8' }
+    { name: 'Red Bull TV', group: 'Sports', url: 'https://rbmn-live.akamaized.net/hls/live/590964/BoRB-AT/master.m3u8' },
+    { name: 'TRT Müzik', group: 'Music', url: 'https://tv-trtmuzik.medya.trt.com.tr/master.m3u8' },
+    { name: 'TRT Çocuk', group: 'Kids', url: 'https://tv-trtcocuk.medya.trt.com.tr/master.m3u8' },
+    { name: 'TRT Türk', group: 'General', url: 'https://tv-trtturk.medya.trt.com.tr/master.m3u8' }
   ];
 
   var DEMO_SOURCE_NAME = 'Demo & free channels';
@@ -154,6 +159,7 @@
   var numTimer = 0;
   var liveTimer = 0;
   var guideFilter = null;
+  var catalog = [];
   var recorder = null;
   var recChunks = [];
   var recStart = 0;
@@ -889,7 +895,10 @@
     var dupes = fresh.length - added.length;
 
     if (!added.length) {
-      var e = new Error(dupes ? 'All of those channels are already in your library.' : 'No channels found in that playlist.');
+      if (dupes) {
+        return { added: 0, dupes: dupes, unsupported: 0, name: name, noNew: true };
+      }
+      var e = new Error('No channels found in that playlist.');
       e.friendly = true;
       throw e;
     }
@@ -992,6 +1001,11 @@
       })
       .then(function (text) {
         var r = parseAndAdd(text, hostLabel(url), 'url');
+        if (r.noNew) {
+          status.className = 'hint';
+          status.textContent = 'No new channels — all ' + fmt(r.dupes) + ' are already in your library.';
+          return;
+        }
         status.textContent = 'Added ' + fmt(r.added) + ' channels' +
           (r.dupes ? ' (' + fmt(r.dupes) + ' duplicates skipped)' : '') +
           (r.unsupported ? ' · ' + fmt(r.unsupported) + ' hidden: browser cannot play that protocol' : '') + '.';
@@ -1009,28 +1023,132 @@
       });
   }
 
-  function readFile(file) {
+  function bulkSummary(added, dupes, okCount, total, fails) {
+    var msg = added
+      ? 'Added ' + fmt(added) + ' channels from ' + fmt(okCount) + ' of ' + fmt(total) + ' playlist' + (total === 1 ? '' : 's')
+      : 'No new channels — ' + fmt(dupes) + ' duplicates skipped';
+    if (added && dupes) msg += ' · ' + fmt(dupes) + ' duplicates skipped';
+    if (fails.length) msg += ' · ' + fails.length + ' failed: ' + fails.slice(0, 2).join('; ');
+    return msg + '.';
+  }
+
+  function importUrls(text) {
     var status = $('#pl-status');
-    status.textContent = 'Reading ' + file.name + '…';
-    status.className = 'hint';
-    var reader = new FileReader();
-    reader.onload = function () {
-      try {
-        var r = parseAndAdd(String(reader.result), file.name, 'file');
-        status.className = 'hint ok';
-        status.textContent = 'Added ' + fmt(r.added) + ' channels from ' + file.name +
-          (r.dupes ? ' (' + fmt(r.dupes) + ' duplicates skipped)' : '') +
-          (r.unsupported ? ' · ' + fmt(r.unsupported) + ' hidden: browser cannot play that protocol' : '') + '.';
-      } catch (err) {
-        status.className = 'hint err';
-        status.textContent = err.message;
-      }
-    };
-    reader.onerror = function () {
+    var urls = text.split(/\r?\n/).map(function (s) { return s.trim(); }).filter(Boolean).slice(0, 20);
+    if (!urls.length) {
       status.className = 'hint err';
-      status.textContent = 'Could not read that file.';
-    };
-    reader.readAsText(file);
+      status.textContent = 'Paste at least one http(s) playlist URL, one per line.';
+      return;
+    }
+
+    var added = 0, dupes = 0, ok = 0, fails = [];
+
+    var chain = Promise.resolve();
+    urls.forEach(function (url, i) {
+      chain = chain.then(function () {
+        status.className = 'hint';
+        status.textContent = 'Importing ' + (i + 1) + ' of ' + urls.length + '…';
+        return fetch(url, { credentials: 'omit', referrerPolicy: 'no-referrer' })
+          .then(function (res) {
+            if (!res.ok) throw new Error('HTTP ' + res.status);
+            return res.text();
+          })
+          .then(function (body) {
+            var r = parseAndAdd(body, hostLabel(url), 'url');
+            added += r.added;
+            dupes += r.dupes;
+            ok++;
+          })
+          .catch(function (err) {
+            fails.push(hostLabel(url) + ' (' + (err && err.message ? err.message : 'failed') + ')');
+          });
+      });
+    });
+
+    chain.then(function () {
+      status.className = fails.length ? 'hint err' : 'hint ok';
+      status.textContent = bulkSummary(added, dupes, ok, urls.length, fails);
+      if (added) $('#pl-urls').value = '';
+    });
+  }
+
+  function readFiles(files) {
+    var status = $('#pl-status');
+    var list = Array.prototype.slice.call(files || []);
+    if (!list.length) return;
+
+    var added = 0, dupes = 0, ok = 0, fails = [];
+    var chain = Promise.resolve();
+
+    list.forEach(function (file, i) {
+      chain = chain.then(function () {
+        status.className = 'hint';
+        status.textContent = 'Reading ' + (i + 1) + ' of ' + list.length + ' · ' + file.name + '…';
+        return file.text()
+          .then(function (text) {
+            var r = parseAndAdd(text, file.name, 'file');
+            added += r.added;
+            dupes += r.dupes;
+            ok++;
+          })
+          .catch(function (err) {
+            fails.push(file.name + ' (' + (err && err.message ? err.message : 'unreadable') + ')');
+          });
+      });
+    });
+
+    chain.then(function () {
+      status.className = fails.length ? 'hint err' : 'hint ok';
+      status.textContent = bulkSummary(added, dupes, ok, list.length, fails).replace(/playlist(s?)/, 'file$1');
+    });
+  }
+
+  /* ------------------------------------------------------- source catalog */
+
+  function catalogUrl(url) {
+    try {
+      var u = new URL(url, location.href);
+      return /^https?:$/.test(u.protocol) ? u.href : '';
+    } catch (e) { return ''; }
+  }
+
+  function renderCatalog() {
+    var host = $('#catalog');
+    if (!host) return;
+    host.textContent = '';
+
+    if (!catalog.length) {
+      host.appendChild(el('p', { class: 'hint', text: 'No suggested sources loaded. Add entries to playlists.json next to index.html.' }));
+      return;
+    }
+
+    catalog.forEach(function (src) {
+      var url = catalogUrl(src.url);
+      if (!url) return;
+      var row = el('div', { class: 'src-row' },
+        el('div', { class: 'src-main' },
+          el('span', { class: 'src-name', text: src.name }),
+          src.note ? el('span', { class: 'src-note', text: src.note }) : null
+        )
+      );
+      var add = el('button', { class: 'btn ghost small', type: 'button', text: 'Add' });
+      add.addEventListener('click', function () { loadFromUrl(url); });
+      row.appendChild(add);
+      host.appendChild(row);
+    });
+  }
+
+  function loadCatalog() {
+    return fetch('playlists.json', { cache: 'no-cache' })
+      .then(function (res) { return res.ok ? res.json() : null; })
+      .then(function (data) {
+        var list = Array.isArray(data) ? data : (data && Array.isArray(data.sources) ? data.sources : []);
+        catalog = list.filter(function (s) {
+          return s && typeof s.name === 'string' && typeof s.url === 'string';
+        }).slice(0, 50);
+        if ($('#dlg-playlist').open) renderCatalog();
+      })
+      .catch(function () { catalog = []; });
   }
 
   function readGuideFile(file) {
@@ -1854,6 +1972,8 @@
       $('#epg-status').textContent = epg ? 'Guide loaded · ' + fmt(epgChannelCount()) + ' channels matched' : 'No guide loaded.';
       $('#epg-status').className = 'hint';
       renderSourceList();
+      renderCatalog();
+      if (!catalog.length) loadCatalog();
       openDialog('#dlg-playlist');
     });
     $('#pl-load-url').addEventListener('click', function () {
@@ -1877,8 +1997,11 @@
       if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); fileInput.click(); }
     });
     fileInput.addEventListener('change', function () {
-      if (fileInput.files && fileInput.files[0]) readFile(fileInput.files[0]);
+      if (fileInput.files && fileInput.files.length) readFiles(fileInput.files);
       fileInput.value = '';
+    });
+    $('#pl-load-many').addEventListener('click', function () {
+      importUrls($('#pl-urls').value);
     });
     ['dragenter', 'dragover'].forEach(function (t) {
       $('#drop').addEventListener(t, function (e) { e.preventDefault(); $('#drop').classList.add('over'); });
@@ -1887,8 +2010,8 @@
       $('#drop').addEventListener(t, function (e) { e.preventDefault(); $('#drop').classList.remove('over'); });
     });
     $('#drop').addEventListener('drop', function (e) {
-      var f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
-      if (f) readFile(f);
+      var files = e.dataTransfer && e.dataTransfer.files;
+      if (files && files.length) readFiles(files);
     });
 
     // EPG
@@ -2022,12 +2145,14 @@
     window.addEventListener('dragover', function (e) { e.preventDefault(); });
     window.addEventListener('drop', function (e) {
       e.preventDefault();
-      var f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
-      if (f) {
-        openDialog('#dlg-playlist');
-        if (/\.xml(\.gz)?$/i.test(f.name)) readGuideFile(f);
-        else readFile(f);
-      }
+      var files = e.dataTransfer && e.dataTransfer.files;
+      if (!files || !files.length) return;
+      openDialog('#dlg-playlist');
+      var list = Array.prototype.slice.call(files);
+      var guideFiles = list.filter(function (f) { return /\.(xml|xmltv)$/i.test(f.name); });
+      var playlistFiles = list.filter(function (f) { return !/\.(xml|xmltv)$/i.test(f.name); });
+      if (playlistFiles.length) readFiles(playlistFiles);
+      if (guideFiles.length) readGuideFile(guideFiles[0]);
     });
 
     // clock + live labels
@@ -2107,6 +2232,8 @@
     if ('serviceWorker' in navigator && location.protocol.indexOf('http') === 0) {
       navigator.serviceWorker.register('sw.js').catch(function () { /* offline shell optional */ });
     }
+
+    loadCatalog();
 
     // Arrow keys land on the content from the page background.
     document.addEventListener('keydown', function (e) {

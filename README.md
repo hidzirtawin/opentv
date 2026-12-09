@@ -10,7 +10,8 @@ It is a player, not a content service. No channels are bundled except a handful 
 
 ## Features
 
-- **Merged playlists** — add several M3U/M3U8 sources (URL or file); duplicates are skipped, per-source channel counts and removal, provider `tvg-chno` numbering respected.
+- **Merged playlists** — add several M3U/M3U8 sources by URL, single file, multiple files, or bulk URLs; duplicates are skipped, per-source channel counts and removal, provider `tvg-chno` numbering respected.
+- **Suggested sources** — a server-side `playlists.json` catalog shown as one-click additions in the Playlist window.
 - **Player** — HLS via hls.js or native HLS, automatic retry, clear CORS/offline errors, previous/next channel.
 - **XMLTV guide** — Now/Next list or a scrollable timeline with a live "now" line; category chips, programme descriptions, 30-second refresh.
 - **Favourites & history** — star channels, continue-watching strip, recently watched view.
@@ -45,7 +46,23 @@ node serve.js            # http://localhost:8300
 
 ## Playlists
 
-Click **Playlist** → paste a URL or choose/drop an `.m3u` / `.m3u8` file. Playlists are merged and duplicates (same name + URL) are skipped. Each loaded source lists its channel count with a ✕ to remove it. **Reset to demo playlist** clears everything.
+Open **Playlist** and add sources however you like:
+
+- **One URL** — paste it and press *Add playlist*.
+- **Files** — choose or drop one or many `.m3u` / `.m3u8` files at once.
+- **Bulk URLs** — expand *Bulk import*, paste up to 20 playlist URLs (one per line), and import them in one go. Failures are listed per source.
+- **Suggested sources** — entries from [`playlists.json`](playlists.json) appear at the top with an *Add* button.
+
+```json
+{
+  "sources": [
+    { "name": "My provider", "url": "https://example.com/list.m3u", "note": "Living room subscription" },
+    { "name": "Test patterns", "url": "test-streams.m3u", "note": "Local file next to index.html" }
+  ]
+}
+```
+
+Playlists are merged and duplicates (same name + URL) are skipped. Each loaded source lists its channel count with a ✕ to remove it. **Reset to demo playlist** clears everything.
 
 ```m3u
 #EXTM3U
@@ -58,7 +75,7 @@ https://example.com/live/news.m3u8
 - `tvg-id` / `tvg-name` are used for search and guide matching.
 - `rtmp://`, `rtsp://`, `udp://`, `mms://` entries are detected, counted and hidden by default — browsers cannot play them.
 
-A working example is [`sample-playlist.m3u`](sample-playlist.m3u): free, publicly published broadcaster streams plus Creative-Commons test clips. Loading it on top of the demo adds TRT World and Red Bull TV (the rest already exist).
+The built-in demo is nine free, publicly published broadcaster streams: DW English, Tagesschau 24, Bloomberg TV, TRT World, NASA TV, Red Bull TV, TRT Müzik, TRT Çocuk and TRT Türk. [`sample-playlist.m3u`](sample-playlist.m3u) is the same set plus Creative-Commons test clips, and [`test-streams.m3u`](test-streams.m3u) is clips only. Stream URLs change; if one dies, take the current URL from the broadcaster's own site.
 
 ---
 
@@ -149,5 +166,7 @@ Favourites, history, settings, playlists and guide are stored per browser, on th
 | `build.mjs` | Single-file build (`dist/opentv.html`) |
 | `Dockerfile` | Container image |
 | `sample-playlist.m3u` | Legal example playlist |
+| `test-streams.m3u` | Creative-Commons test clips |
+| `playlists.json` | Suggested-sources catalog |
 
 Player engine: [hls.js](https://github.com/video-dev/hls.js) (Apache-2.0), loaded from a CDN or inlined by the build. Everything else is plain HTML/CSS/JS — no framework, no build step required, no tracking.

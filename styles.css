@@ -1428,3 +1428,61 @@ body.tv .clock { font-size: 1.2rem; }
   .guide-bar { gap: 8px; }
   .g-desc { max-width: 220px; }
 }
+
+/* -------------------------------------------------- catalog & bulk import */
+
+.btn.small { height: 32px; padding: 0 12px; font-size: 0.8rem; border-radius: 8px; }
+
+.src-row .src-main { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.src-note {
+  font-size: 0.74rem;
+  color: var(--muted-2);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.src-row .btn { flex: 0 0 auto; }
+
+details.bulk {
+  margin-top: 14px;
+  padding: 0 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.02);
+}
+details.bulk summary {
+  list-style: none;
+  padding: 11px 0;
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--muted);
+  cursor: pointer;
+}
+details.bulk summary::-webkit-details-marker { display: none; }
+details.bulk summary::before {
+  content: "▸";
+  display: inline-block;
+  margin-right: 8px;
+  color: var(--muted-2);
+  transition: transform 0.15s;
+}
+details.bulk[open] summary::before { transform: rotate(90deg); }
+details.bulk summary:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; border-radius: 6px; }
+details.bulk textarea {
+  width: 100%;
+  padding: 10px 12px;
+  border-radius: 9px;
+  border: 1px solid var(--line-strong);
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--text);
+  font: inherit;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.82rem;
+  resize: vertical;
+  outline: none;
+}
+details.bulk textarea:focus {
+  border-color: rgba(53, 224, 161, 0.55);
+  box-shadow: 0 0 0 4px rgba(53, 224, 161, 0.1);
+}
+details.bulk .row { margin: 8px 0 12px; }

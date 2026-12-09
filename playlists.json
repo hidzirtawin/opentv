@@ -1,0 +1,14 @@
+{
+  "sources": [
+    {
+      "name": "OpenTV sample",
+      "url": "sample-playlist.m3u",
+      "note": "Nine free broadcaster streams plus four test clips"
+    },
+    {
+      "name": "Test patterns & clips",
+      "url": "test-streams.m3u",
+      "note": "Creative-Commons demo films for playback and recording checks"
+    }
+  ]
+}

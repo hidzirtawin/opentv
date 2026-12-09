@@ -133,6 +133,10 @@
     <h3 class="sect">Loaded playlists</h3>
     <div id="src-list" class="src-list"></div>
 
+    <h3 class="sect">Suggested sources</h3>
+    <p class="hint">Read from <code>playlists.json</code> on the server. Edit that file to list providers you use.</p>
+    <div id="catalog" class="src-list"></div>
+
     <h3 class="sect">Add a playlist</h3>
     <p class="hint">Any <b>M3U / M3U8</b> you are allowed to use — your IPTV provider, a public/free channel list, or your own media server. New playlists are merged with the ones above.</p>
 
@@ -147,14 +151,23 @@
     <div class="or"><span>or</span></div>
 
     <div class="drop" id="drop" role="button" tabindex="0">
-      <input type="file" id="pl-file" accept=".m3u,.m3u8,text/plain,application/vnd.apple.mpegurl" hidden>
-      <strong>Choose a file</strong>
-      <span>or drop an .m3u / .m3u8 here</span>
+      <input type="file" id="pl-file" accept=".m3u,.m3u8,text/plain,application/vnd.apple.mpegurl" multiple hidden>
+      <strong>Choose files</strong>
+      <span>or drop one or more .m3u / .m3u8 files here</span>
     </div>
+
+    <details class="bulk">
+      <summary>Bulk import — several playlist URLs</summary>
+      <p class="hint tiny">One URL per line, up to 20. Each playlist is fetched and merged; failures are listed.</p>
+      <textarea id="pl-urls" rows="4" spellcheck="false" placeholder="https://example.com/list-one.m3u&#10;https://example.com/list-two.m3u8"></textarea>
+      <div class="row">
+        <button class="btn primary" id="pl-load-many" type="button">Import URLs</button>
+      </div>
+    </details>
 
     <div class="row between">
       <button class="btn ghost" id="pl-demo" type="button">Reset to demo playlist</button>
-      <span class="hint tiny">Demo = free broadcaster feeds + test clips</span>
+      <span class="hint tiny">Demo = free broadcaster feeds</span>
     </div>
 
     <p class="hint" id="pl-status"></p>
