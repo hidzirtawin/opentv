@@ -85,6 +85,13 @@
 
   function isSupported(url) { return /^https?:\/\//i.test(url || ''); }
 
+  // Route playback through the local server's relay when it is available.
+  // It fetches the stream server-side, so http:// links are not mixed content
+  // and sources without CORS headers still play.
+  function playableUrl(url) {
+    return relayBase ? relayBase + encodeURIComponent(url) : url;
+  }
+
   var COUNTRY_LANG = {
     'United States': 'English', 'United Kingdom': 'English', 'Canada': 'English', 'Australia': 'English',
     'Ireland': 'English', 'New Zealand': 'English', 'South Africa': 'English', 'Singapore': 'English',
@@ -253,6 +260,7 @@
   var multiPicking = false;
   var recursiveRunning = false;
   var recursiveCancel = false;
+  var relayBase = document.querySelector('meta[name="opentv-relay"]') ? '/__relay?url=' : '';
   var recorder = null;
   var recChunks = [];
   var recStart = 0;
@@ -2003,7 +2011,10 @@
   function scheduleRetry(ch) {
     if (retries >= 3) {
       showError('This stream did not load. Many public playlists block playback from a browser (CORS), ' +
-        'or the channel is offline. Try another channel, or use a source that permits web playback.');
+        'or the channel is offline. ' +
+        (relayBase
+          ? 'Even the local relay could not reach it — try another channel or source.'
+          : 'Run OpenTV from its own server (node serve.js or Docker) to route http:// and CORS-blocked streams through the local relay.'));
       return;
     }
     retries++;
@@ -2039,7 +2050,7 @@
         manifestLoadingTimeOut: 15000,
         fragLoadingTimeOut: 25000
       });
-      hls.loadSource(url);
+      hls.loadSource(playableUrl(url));
       hls.attachMedia(video);
 
       hls.on(window.Hls.Events.MANIFEST_PARSED, function () {
@@ -2056,7 +2067,7 @@
         scheduleRetry(ch);
       });
     } else {
-      video.src = url;
+      video.src = playableUrl(url);
       video.addEventListener('loadeddata', function onLoaded() {
         video.removeEventListener('loadeddata', onLoaded);
         setStatus('');
@@ -2558,7 +2569,7 @@
         capLevelToPlayerSize: true,
         startLevel: 0
       });
-      h.loadSource(ch.url);
+      h.loadSource(playableUrl(ch.url));
       h.attachMedia(v);
       h.on(window.Hls.Events.MANIFEST_PARSED, ok);
       h.on(window.Hls.Events.ERROR, function (evt, data) {
@@ -2566,7 +2577,7 @@
       });
       preview.hls = h;
     } else {
-      v.src = ch.url;
+      v.src = playableUrl(ch.url);
       v.addEventListener('loadeddata', ok, { once: true });
       v.addEventListener('error', fail, { once: true });
       v.load();
@@ -2703,7 +2714,7 @@
         manifestLoadingTimeOut: 15000,
         fragLoadingTimeOut: 25000
       });
-      h.loadSource(ch.url);
+      h.loadSource(playableUrl(ch.url));
       h.attachMedia(v);
       h.on(window.Hls.Events.MANIFEST_PARSED, ok);
       h.on(window.Hls.Events.ERROR, function (evt, data) {
@@ -2715,7 +2726,7 @@
       });
       t.hls = h;
     } else {
-      v.src = ch.url;
+      v.src = playableUrl(ch.url);
       var onLoaded = function () {
         v.removeEventListener('loadeddata', onLoaded);
         ok();
@@ -3764,6 +3775,8 @@
     updateRateUI();
     initMulti();
     bind();
+    var relayNote = $('#relay-note');
+    if (relayNote) relayNote.hidden = !relayBase;
     if (!canRecord()) btnRecord.hidden = true;
 
     if ('serviceWorker' in navigator && location.protocol.indexOf('http') === 0) {

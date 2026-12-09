@@ -6,6 +6,8 @@
    Extra for local media:
      GET /media/index.m3u  -> generated playlist for files under ./media
      GET /playlists.json   -> catalog with "Local media (this server)" added
+     GET /__relay?url=...  -> same-origin relay for streams that are http://
+                             or block CORS (server fetches, rewrites HLS)
    Byte ranges are supported so MP4 seeking and HLS fMP4 work. */
 
 'use strict';
@@ -64,6 +66,104 @@ const CORS = {
 
 let mediaCache = { at: 0, entries: [] };
 
+const RELAY_TIMEOUT = 30000;
+const RELAY_MANIFEST_MAX = 8 * 1024 * 1024;
+
+function relayWrapped(absUrl) {
+  return '/__relay?url=' + encodeURIComponent(absUrl);
+}
+
+// Point every playlist URL (variants, segments, keys, init maps) back at the relay.
+function rewriteManifest(text, baseHref) {
+  return text.split(/\r?\n/).map(function (line) {
+    const trimmed = line.trim();
+    if (!trimmed) return line;
+
+    if (trimmed.charAt(0) === '#') {
+      return line.replace(/URI="([^"]*)"/g, function (match, href) {
+        if (!href) return match;
+        try { return 'URI="' + relayWrapped(new URL(href, baseHref).href) + '"'; }
+        catch (e) { return match; }
+      });
+    }
+
+    try { return relayWrapped(new URL(trimmed, baseHref).href); }
+    catch (e) { return line; }
+  }).join('\n');
+}
+
+function handleRelay(req, res, params) {
+  let target;
+  try { target = new URL(params.get('url') || ''); }
+  catch (e) { send(req, res, 400, 'text/plain; charset=utf-8', 'Bad relay URL'); return; }
+
+  if (target.protocol !== 'http:' && target.protocol !== 'https:') {
+    send(req, res, 400, 'text/plain; charset=utf-8', 'Relay only supports http and https URLs');
+    return;
+  }
+  if (target.pathname === '/__relay') {
+    send(req, res, 400, 'text/plain; charset=utf-8', 'Relay cannot call itself');
+    return;
+  }
+
+  const headers = { 'User-Agent': 'OpenTV local relay', 'Accept': '*/*' };
+  if (req.headers.range) headers.Range = String(req.headers.range);
+
+  const ctrl = new AbortController();
+  const timer = setTimeout(function () { ctrl.abort(); }, RELAY_TIMEOUT);
+
+  fetch(target.href, { headers: headers, redirect: 'follow', signal: ctrl.signal })
+    .then(async function (upstream) {
+      clearTimeout(timer);
+
+      const type = upstream.headers.get('content-type') || 'application/octet-stream';
+      const out = Object.assign({}, CORS, {
+        'Content-Type': type,
+        'Cache-Control': 'no-cache'
+      });
+      const contentRange = upstream.headers.get('content-range');
+      if (contentRange) out['Content-Range'] = contentRange;
+      const acceptRanges = upstream.headers.get('accept-ranges');
+      if (acceptRanges) out['Accept-Ranges'] = acceptRanges;
+
+      if (req.method === 'HEAD' || !upstream.body) {
+        res.writeHead(upstream.status, out);
+        res.end();
+        return;
+      }
+
+      const isManifest = /mpegurl/i.test(type) || /\.m3u8?$/i.test(target.pathname);
+      if (isManifest) {
+        const text = await upstream.text();
+        if (text.length > RELAY_MANIFEST_MAX) {
+          send(req, res, 502, 'text/plain; charset=utf-8', 'Relay failed: playlist too large');
+          return;
+        }
+        const body = rewriteManifest(text, upstream.url || target.href);
+        out['Content-Length'] = Buffer.byteLength(body);
+        res.writeHead(upstream.status === 206 ? 200 : upstream.status, out);
+        res.end(body);
+        return;
+      }
+
+      res.writeHead(upstream.status, out);
+      try {
+        for await (const chunk of upstream.body) {
+          if (!res.write(Buffer.from(chunk))) {
+            await new Promise(function (resolve) { res.once('drain', resolve); });
+          }
+        }
+      } catch (e) { /* upstream closed early */ }
+      res.end();
+    })
+    .catch(function (err) {
+      clearTimeout(timer);
+      if (res.headersSent) { res.destroy(); return; }
+      const reason = err && err.name === 'AbortError' ? 'upstream timeout' : (err && err.message) || 'fetch failed';
+      send(req, res, 502, 'text/plain; charset=utf-8', 'Relay failed: ' + reason);
+    });
+}
+
 function scanMedia(force) {
   if (!force && Date.now() - mediaCache.at < 2000) return Promise.resolve(mediaCache.entries);
   return media.scan(MEDIA_ROOT).then((entries) => {
@@ -88,6 +188,13 @@ function originOf(req) {
   return proto + '://' + host;
 }
 
+function sameOriginRequest(req) {
+  const origin = req.headers.origin;
+  if (!origin) return true;
+  try { return new URL(origin).host === String(req.headers.host || ''); }
+  catch (e) { return false; }
+}
+
 const server = http.createServer((req, res) => {
   if (req.method === 'OPTIONS') {
     res.writeHead(204, CORS);
@@ -100,6 +207,19 @@ const server = http.createServer((req, res) => {
     pathname = decodeURIComponent(new URL(req.url, 'http://localhost').pathname);
   } catch (e) {
     send(req, res, 400, 'text/plain; charset=utf-8', 'Bad request');
+    return;
+  }
+
+  // Same-origin stream relay (http:// and CORS-blocked sources)
+  if (pathname === '/__relay') {
+    if (!sameOriginRequest(req)) {
+      send(req, res, 403, 'text/plain; charset=utf-8', 'Relay is limited to this app');
+      return;
+    }
+    let params;
+    try { params = new URL(req.url, 'http://localhost').searchParams; }
+    catch (e) { send(req, res, 400, 'text/plain; charset=utf-8', 'Bad request'); return; }
+    handleRelay(req, res, params);
     return;
   }
 
@@ -127,6 +247,16 @@ const server = http.createServer((req, res) => {
   }
 
   if (pathname === '/') pathname = '/index.html';
+
+  // Mark the page so the app knows the local relay is available.
+  if (pathname === '/index.html') {
+    fs.readFile(path.join(ROOT, 'index.html'), 'utf8', function (err, html) {
+      if (err) { send(req, res, 500, 'text/plain; charset=utf-8', 'Could not read index.html'); return; }
+      const body = html.replace('<head>', '<head>\n  <meta name="opentv-relay" content="1">');
+      send(req, res, 200, 'text/html; charset=utf-8', body);
+    });
+    return;
+  }
 
   const target = path.resolve(ROOT, '.' + pathname);
   if (target !== ROOT && !target.startsWith(ROOT + path.sep)) {

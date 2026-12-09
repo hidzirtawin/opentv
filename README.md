@@ -115,7 +115,18 @@ Run `node serve.js`. It scans the folder and adds **Local media (this server)** 
 - `media/` is gitignored except its README, so your files are never committed.
 - Docker: mount a folder at `/app/media` (declared as a volume).
 
-This is deliberately **not** a URL proxy — it only serves files inside `media/`. For a remote server you control, send the CORS headers at that server instead.
+This is deliberately **not** a public URL proxy — it only serves files inside `media/` and the explicit `/__relay` endpoint described below, on the machine you run it on.
+
+## Local relay (http:// and CORS-blocked streams)
+
+`node serve.js` and the Docker image include a small same-origin relay at `/__relay?url=…`. When the page is served by that server:
+
+- `http://` streams are fetched by the server, so an HTTPS page has no mixed-content block;
+- sources that omit `Access-Control-Allow-Origin` still play, because the browser only talks to your own server;
+- HLS manifests are rewritten so variants, segments, init maps and keys all come back through the relay;
+- byte ranges are passed through, so MP4 seeking works.
+
+The app detects the relay from a marker the server adds to `index.html` and shows a note in the Playlist window. Static hosting (including the GitHub Pages demo) has no server, so only streams that are already HTTPS + CORS-enabled can play there. The relay does not bypass logins, DRM or geo-blocks, and it is not a third-party proxy service — it runs on your own machine and only fetches URLs you add.
 
 ## Import & export
 
@@ -229,10 +240,10 @@ node health-check.mjs opentv-export.json --group "Sports" --limit 100 --concurre
 - **Codecs.** H.264/AAC works everywhere; some HEVC/AC-3 channels won't play depending on the device.
 - **Recording** is limited by the browser's capture rules described above; it is not a DVR and cannot record DRM or tainted media directly.
 - **Guide** is XMLTV now/next only: no reminders, catch-up or gzip.
-- **Mixed content.** On the HTTPS site the browser blocks `http://` streams. They are badged `http` and can't be tuned there; play them from `http://localhost:8300` or run `health-check.mjs --https-upgrade` to rewrite hosts that support TLS.
+- **Mixed content / CORS.** On the GitHub Pages demo the browser requires every playlist and segment to be HTTPS with CORS. Running the included server (`node serve.js` or Docker) enables the **local relay**, which fetches those streams for you, so `http://` and CORS-blocked sources play there. `health-check.mjs --https-upgrade` can also rewrite hosts that support TLS.
 - **Xtream needs CORS.** The login API and streams must allow browser requests; many providers don't. The form reports that instead of pretending.
 - **Casting is best-effort.** The cast button uses the browser's Remote Playback API; availability and reliability depend on the browser, TV and stream format. A native wrapper is the dependable path.
-- **No CORS proxy.** If a provider blocks browser playback, the fix is at that server (send `Access-Control-Allow-Origin` on playlists *and* segments) or an external player — not a relay in this app. Files you own can be served same-origin from `media/`.
+- **Relay is local only.** The relay exists only in the included server; it is not a hosted bypass and does not defeat DRM, logins or geo-restrictions. Static hosting has no relay — use streams that already send HTTPS + CORS, or self-host.
 - **Not a content source.** Nothing here circumvents paywalls, logins or geographic restrictions.
 
 ---
@@ -255,7 +266,7 @@ Bundled/optional third-party code: [hls.js](https://github.com/video-dev/hls.js)
 | `media-index.js` | Scans `media/` into a generated playlist |
 | `profiles.js` | Named library snapshots in IndexedDB |
 | `health-check.mjs` | Probe/clean a library, optional HTTPS upgrade |
-| `serve.js` | Static server with range requests, media index and catalog injection |
+| `serve.js` | Static server with range requests, media index, catalog injection and local stream relay |
 | `sw.js` | Offline app-shell service worker |
 | `manifest.webmanifest`, `icon*.svg` | PWA install metadata |
 | `build.mjs` | Single-file build (`dist/opentv.html`) |
