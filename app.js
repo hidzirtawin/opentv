@@ -1637,6 +1637,28 @@
     }
   }
 
+  function reloadApp() {
+    if (recorder && !window.confirm('A recording is still running. Reload and discard it?')) return;
+
+    var done = false;
+    function go() {
+      if (done) return;
+      done = true;
+      location.reload();
+    }
+
+    // Ask the service worker to check for a new shell, then reload regardless.
+    if (navigator.serviceWorker && navigator.serviceWorker.getRegistration) {
+      navigator.serviceWorker.getRegistration().then(function (reg) {
+        if (!reg) { go(); return; }
+        return reg.update().then(go, go);
+      }).catch(go);
+      setTimeout(go, 1500);
+    } else {
+      go();
+    }
+  }
+
   /* --------------------------------------------------------------- multi-view */
 
   function initMulti() {
@@ -2573,6 +2595,7 @@
     $('#btn-fullscreen').addEventListener('click', toggleFullscreen);
     btnRecord.addEventListener('click', toggleRecording);
     $('#btn-retry').addEventListener('click', function () { if (current) { retries = 0; attach(current, true); } });
+    $('#btn-reload-player').addEventListener('click', reloadApp);
     video.addEventListener('error', function () { if (current) scheduleRetry(current); });
     stageLogo.addEventListener('error', function () { stageLogo.hidden = true; });
     stage.addEventListener('mousemove', pokeStage);
@@ -2596,6 +2619,7 @@
     $('#btn-keypad').addEventListener('click', function () {
       if (keypad.hidden) openKeypad(); else closeKeypad();
     });
+    $('#btn-reload').addEventListener('click', reloadApp);
     $('#keypad-close').addEventListener('click', closeKeypad);
     keypad.addEventListener('click', function (e) {
       var b = e.target.closest('[data-digit]');

@@ -31,9 +31,9 @@
   </div>
 
   <div class="top-actions">
-    <button class="btn primary" id="btn-playlist" type="button">
+    <button class="btn primary" id="btn-playlist" type="button" aria-label="Playlists and guide">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h10" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
-      Playlist
+      <span class="btn-label">Playlist</span>
     </button>
     <button class="btn ghost" id="btn-settings" type="button" aria-label="Settings">
       <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3.2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 2.8v2.4M12 18.8v2.4M2.8 12h2.4M18.8 12h2.4M5.5 5.5l1.7 1.7M16.8 16.8l1.7 1.7M18.5 5.5l-1.7 1.7M7.2 16.8l-1.7 1.7" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
@@ -41,6 +41,9 @@
     </button>
     <button class="btn ghost" id="btn-keypad" type="button" aria-label="Number pad (N)" title="Number pad (N)">
       <svg viewBox="0 0 24 24" aria-hidden="true"><g fill="currentColor"><circle cx="7" cy="6" r="1.6"/><circle cx="12" cy="6" r="1.6"/><circle cx="17" cy="6" r="1.6"/><circle cx="7" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="17" cy="12" r="1.6"/><circle cx="7" cy="18" r="1.6"/><circle cx="12" cy="18" r="1.6"/><circle cx="17" cy="18" r="1.6"/></g></svg>
+    </button>
+    <button class="btn ghost" id="btn-reload" type="button" aria-label="Reload app" title="Reload app">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.34-5.66M20 4v4h-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
     </button>
     <div class="clock" id="clock" aria-hidden="true">--:--</div>
   </div>
@@ -127,6 +130,7 @@
     <div class="stage-error-actions">
       <button class="btn primary" id="btn-retry" type="button">Try again</button>
       <button class="btn ghost" id="btn-close-player-2" type="button">Back to channels</button>
+      <button class="btn ghost" id="btn-reload-player" type="button">Reload app</button>
     </div>
   </div>
 </section>

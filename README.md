@@ -18,6 +18,7 @@ It is a player, not a content service. No channels are bundled except a handful 
 - **Multi-view** — up to four live channels in one grid; arrows choose which tile has sound, Enter opens it full screen.
 - **Recording** — capture the playing channel to a `.webm` file (see limits below).
 - **TV ergonomics** — rebindable keys, on-screen number pad, media-key support, screen wake lock, fullscreen, `?tv=1` mode.
+- **Reload app** — a refresh button in the top bar (and on the player's error panel) reloads the shell and asks the service worker for a new version. Playlists and settings survive.
 - **Installable PWA** — offline app shell and fullscreen launch; single-file build for USB sticks.
 
 ---
