@@ -1,0 +1,37 @@
+#EXTM3U
+# OpenTV sample playlist — free, publicly published live streams from the
+# broadcasters themselves, plus public test clips.
+#
+# These are examples, not a complete TV service. Stream URLs move around:
+# if one stops working, open the broadcaster's own site, find their current
+# live stream, and paste the URL here.
+#
+# Categories come from group-title. Add sports / music / kids / religion /
+# film channels you have access to the same way, one #EXTINF + URL per line.
+
+#EXTINF:-1 tvg-id="dw.en" group-title="News",DW English
+https://dwamdstream102.akamaized.net/hls/live/2015525/dwstream102/index.m3u8
+
+#EXTINF:-1 tvg-id="tagesschau24" group-title="News",Tagesschau 24
+https://tagesschau.akamaized.net/hls/live/2020115/tagesschau/tagesschau_1/master.m3u8
+
+#EXTINF:-1 tvg-id="nasa.tv" group-title="Science",NASA TV
+https://ntv1.akamaized.net/hls/live/2014075/NASA-NTV1-HLS/master.m3u8
+
+#EXTINF:-1 tvg-id="trt.world" group-title="News",TRT World
+https://tv-trtworld.medya.trt.com.tr/master.m3u8
+
+#EXTINF:-1 tvg-id="redbull.tv" group-title="Sports",Red Bull TV
+https://rbmn-live.akamaized.net/hls/live/590964/BoRB-AT/master.m3u8
+
+#EXTINF:-1 group-title="Demo",Big Buck Bunny
+https://test-streams.mux.dev/x36xhzz/x36xhzz.m3u8
+
+#EXTINF:-1 group-title="Demo",Tears of Steel
+https://demo.unified-streaming.com/k8s/features/stable/video/tears-of-steel/tears-of-steel.ism/.m3u8
+
+#EXTINF:-1 group-title="Demo",Angel One
+https://storage.googleapis.com/shaka-demo-assets/angel-one-hls/hls.m3u8
+
+#EXTINF:-1 group-title="Demo",Test Pattern
+https://test-streams.mux.dev/test_001/stream.m3u8

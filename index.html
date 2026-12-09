@@ -1,0 +1,276 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#06080c">
+<title>OpenTV — IPTV player for your own playlists</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230b0f16'/%3E%3Crect x='10' y='18' width='44' height='30' rx='5' fill='none' stroke='%2335e0a1' stroke-width='4'/%3E%3Cpath d='M27 27l12 6-12 6z' fill='%2335e0a1'/%3E%3C/svg%3E">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon.svg">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+<header class="topbar">
+  <div class="brand">
+    <svg class="brand-mark" viewBox="0 0 48 48" aria-hidden="true">
+      <rect x="4" y="10" width="40" height="28" rx="6" fill="none" stroke="currentColor" stroke-width="3.2"/>
+      <path d="M21 18.5l11 5.5-11 5.5z" fill="currentColor"/>
+      <path d="M16 4.5l4 5M32 4.5l-4 5" stroke="currentColor" stroke-width="3.2" stroke-linecap="round"/>
+    </svg>
+    <span class="brand-name">Open<span>TV</span></span>
+  </div>
+
+  <div class="search-wrap">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M16 16l4.5 4.5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+    <input id="search" type="search" placeholder="Search channels, categories…  ( / )" autocomplete="off" spellcheck="false" aria-label="Search channels">
+  </div>
+
+  <div class="top-actions">
+    <button class="btn primary" id="btn-playlist" type="button">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h10" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+      Playlist
+    </button>
+    <button class="btn ghost" id="btn-settings" type="button" aria-label="Settings">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3.2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 2.8v2.4M12 18.8v2.4M2.8 12h2.4M18.8 12h2.4M5.5 5.5l1.7 1.7M16.8 16.8l1.7 1.7M18.5 5.5l-1.7 1.7M7.2 16.8l-1.7 1.7" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+      <span class="btn-label">Settings</span>
+    </button>
+    <button class="btn ghost" id="btn-keypad" type="button" aria-label="Number pad (N)" title="Number pad (N)">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><g fill="currentColor"><circle cx="7" cy="6" r="1.6"/><circle cx="12" cy="6" r="1.6"/><circle cx="17" cy="6" r="1.6"/><circle cx="7" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="17" cy="12" r="1.6"/><circle cx="7" cy="18" r="1.6"/><circle cx="12" cy="18" r="1.6"/><circle cx="17" cy="18" r="1.6"/></g></svg>
+    </button>
+    <div class="clock" id="clock" aria-hidden="true">--:--</div>
+  </div>
+</header>
+
+<div class="layout">
+  <aside class="sidebar" id="sidebar" aria-label="Channel categories"></aside>
+
+  <main class="main">
+    <div class="main-head">
+      <h1 id="view-title">All channels</h1>
+      <span id="view-count" class="count"></span>
+    </div>
+
+    <section class="resume" id="resume" hidden aria-label="Continue watching">
+      <div class="resume-head">
+        <span>Continue watching</span>
+        <button class="link-btn" id="resume-clear" type="button">Clear</button>
+      </div>
+      <div class="resume-row" id="resume-row"></div>
+    </section>
+
+    <div class="grid" id="grid"></div>
+    <div class="guide" id="guide" hidden></div>
+    <div class="empty" id="empty" hidden></div>
+    <div id="sentinel" aria-hidden="true"></div>
+
+    <footer class="main-foot">
+      <span>Plays playlists you have the right to use.</span>
+      <span class="keys">↑↓←→ move · Enter play · <b>/</b> search · <b>0–9</b> channel number · <b>S</b> favourite · <b>F</b> fullscreen · <b>Esc</b> back</span>
+    </footer>
+  </main>
+</div>
+
+<!-- ------------------------------------------------------------- player -->
+<section class="stage" id="stage" hidden aria-hidden="true" aria-label="Player">
+  <video id="video" playsinline controls preload="metadata"></video>
+
+  <div class="stage-top">
+    <button class="icon-btn" id="btn-close-player" type="button" aria-label="Back to channels">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    </button>
+    <img class="stage-logo" id="stage-logo" alt="" hidden>
+    <div class="stage-meta">
+      <div class="stage-name" id="stage-name"></div>
+      <div class="stage-group" id="stage-group"></div>
+      <div class="stage-now" id="stage-now" hidden></div>
+    </div>
+    <div class="stage-actions">
+      <button class="icon-btn" id="btn-prev" type="button" aria-label="Previous channel (Page Up)">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17 5v14L8 12z" fill="currentColor"/><rect x="5" y="5" width="2.2" height="14" rx="1" fill="currentColor"/></svg>
+      </button>
+      <button class="icon-btn" id="btn-next" type="button" aria-label="Next channel (Page Down)">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5v14l9-7z" fill="currentColor"/><rect x="16.8" y="5" width="2.2" height="14" rx="1" fill="currentColor"/></svg>
+      </button>
+      <button class="icon-btn" id="btn-fav" type="button" aria-label="Favourite">☆</button>
+      <button class="icon-btn rec-btn" id="btn-record" type="button" aria-label="Record this channel" title="Record (personal use)" hidden>
+        <span class="rec-dot" aria-hidden="true"></span>
+      </button>
+      <button class="icon-btn" id="btn-fullscreen" type="button" aria-label="Fullscreen (F)">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </button>
+    </div>
+  </div>
+
+  <div class="stage-status" id="stage-status" hidden></div>
+
+  <div class="rec-badge" id="rec-badge" hidden>
+    <span class="rec-dot" aria-hidden="true"></span>
+    <span id="rec-time">REC 00:00</span>
+  </div>
+
+  <div class="stage-error" id="stage-error" hidden role="alert">
+    <h2>Channel unavailable</h2>
+    <p id="stage-error-text"></p>
+    <div class="stage-error-actions">
+      <button class="btn primary" id="btn-retry" type="button">Try again</button>
+      <button class="btn ghost" id="btn-close-player-2" type="button">Back to channels</button>
+    </div>
+  </div>
+</section>
+
+<!-- ----------------------------------------------------------- playlist -->
+<dialog id="dlg-playlist" class="dlg" aria-labelledby="dlg-playlist-title">
+  <div class="dlg-head">
+    <h2 id="dlg-playlist-title">Playlists &amp; guide</h2>
+    <button class="icon-btn" type="button" data-close aria-label="Close">✕</button>
+  </div>
+  <div class="dlg-body">
+    <h3 class="sect">Loaded playlists</h3>
+    <div id="src-list" class="src-list"></div>
+
+    <h3 class="sect">Add a playlist</h3>
+    <p class="hint">Any <b>M3U / M3U8</b> you are allowed to use — your IPTV provider, a public/free channel list, or your own media server. New playlists are merged with the ones above.</p>
+
+    <label class="field">
+      <span>Playlist URL</span>
+      <input id="pl-url" type="url" placeholder="https://example.com/my-playlist.m3u" spellcheck="false">
+    </label>
+    <div class="row">
+      <button class="btn primary" id="pl-load-url" type="button">Add playlist</button>
+    </div>
+
+    <div class="or"><span>or</span></div>
+
+    <div class="drop" id="drop" role="button" tabindex="0">
+      <input type="file" id="pl-file" accept=".m3u,.m3u8,text/plain,application/vnd.apple.mpegurl" hidden>
+      <strong>Choose a file</strong>
+      <span>or drop an .m3u / .m3u8 here</span>
+    </div>
+
+    <div class="row between">
+      <button class="btn ghost" id="pl-demo" type="button">Reset to demo playlist</button>
+      <span class="hint tiny">Demo = free broadcaster feeds + test clips</span>
+    </div>
+
+    <p class="hint" id="pl-status"></p>
+
+    <h3 class="sect">TV guide <span class="sect-dim">XMLTV</span></h3>
+    <p class="hint">Add an XMLTV file to see what is on now and next. Channel matching uses <code>tvg-id</code>, then the channel name.</p>
+    <div id="epg-status" class="hint"></div>
+    <label class="field">
+      <span>Guide URL</span>
+      <input id="epg-url" type="url" placeholder="https://example.com/guide.xml" spellcheck="false">
+    </label>
+    <div class="row wrap">
+      <button class="btn primary" id="epg-load-url" type="button">Load guide</button>
+      <input type="file" id="epg-file" accept=".xml,.xmltv,text/xml,application/xml" hidden>
+      <button class="btn ghost" id="epg-file-btn" type="button">Choose file…</button>
+      <button class="btn ghost" id="epg-clear" type="button">Remove guide</button>
+    </div>
+
+    <p class="hint tiny">Playlists and guide are stored in this browser on this device. Very large libraries may exceed browser storage; the app warns you if that happens.</p>
+  </div>
+</dialog>
+
+<!-- ----------------------------------------------------------- settings -->
+<dialog id="dlg-settings" class="dlg" aria-labelledby="dlg-settings-title">
+  <div class="dlg-head">
+    <h2 id="dlg-settings-title">Settings</h2>
+    <button class="icon-btn" type="button" data-close aria-label="Close">✕</button>
+  </div>
+  <div class="dlg-body">
+    <label class="switch">
+      <input type="checkbox" id="set-adult">
+      <span class="switch-ui" aria-hidden="true"></span>
+      <span class="switch-text">
+        <strong>Hide adult / 18+ categories</strong>
+        <small>Filters groups and channel names marked adult. On by default.</small>
+      </span>
+    </label>
+
+    <label class="switch">
+      <input type="checkbox" id="set-unsupported">
+      <span class="switch-ui" aria-hidden="true"></span>
+      <span class="switch-text">
+        <strong>Show unsupported streams</strong>
+        <small>rtmp://, rtsp://, udp:// channels can't play in a browser.</small>
+      </span>
+    </label>
+
+    <label class="switch">
+      <input type="checkbox" id="set-numbers">
+      <span class="switch-ui" aria-hidden="true"></span>
+      <span class="switch-text">
+        <strong>Channel numbers</strong>
+        <small>Show numbers on cards; type a number to jump to a channel.</small>
+      </span>
+    </label>
+
+    <label class="switch">
+      <input type="checkbox" id="set-autoplay">
+      <span class="switch-ui" aria-hidden="true"></span>
+      <span class="switch-text">
+        <strong>Autoplay on tune</strong>
+        <small>Start a channel as soon as you select it.</small>
+      </span>
+    </label>
+
+    <label class="switch">
+      <input type="checkbox" id="set-tv">
+      <span class="switch-ui" aria-hidden="true"></span>
+      <span class="switch-text">
+        <strong>TV mode</strong>
+        <small>Bigger text, bigger cards, stronger focus ring. Also: <code>?tv=1</code>.</small>
+      </span>
+    </label>
+
+    <p class="hint" id="set-info"></p>
+
+    <h3 class="sect">Remote keys</h3>
+    <p class="hint">Select a field, then press the key or remote button you want to use for that action. Arrow keys, Enter and Esc always keep their navigation role.</p>
+    <div class="keymap" id="keymap"></div>
+    <div class="row wrap">
+      <button class="btn ghost" id="keys-reset" type="button">Reset keys to defaults</button>
+    </div>
+
+    <div class="row wrap">
+      <button class="btn ghost" id="set-reset-playlist" type="button">Reset to demo playlist</button>
+      <button class="btn ghost danger" id="set-clear" type="button">Clear favourites &amp; history</button>
+    </div>
+  </div>
+</dialog>
+
+<div class="osd" id="osd" hidden></div>
+
+<div class="keypad" id="keypad" hidden role="dialog" aria-label="Channel number pad" tabindex="-1">
+  <button class="keypad-close" id="keypad-close" type="button" aria-label="Close number pad">✕</button>
+  <div class="keypad-display" id="keypad-display">—</div>
+  <div class="keypad-grid">
+    <button type="button" data-digit="1">1</button>
+    <button type="button" data-digit="2">2</button>
+    <button type="button" data-digit="3">3</button>
+    <button type="button" data-digit="4">4</button>
+    <button type="button" data-digit="5">5</button>
+    <button type="button" data-digit="6">6</button>
+    <button type="button" data-digit="7">7</button>
+    <button type="button" data-digit="8">8</button>
+    <button type="button" data-digit="9">9</button>
+    <button type="button" data-digit="clear" class="wide">Clear</button>
+    <button type="button" data-digit="0">0</button>
+    <button type="button" data-digit="ok" class="ok">OK</button>
+  </div>
+  <p class="keypad-hint">Channel number, then OK</p>
+</div>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script src="https://cdn.jsdelivr.net/npm/hls.js@1/dist/hls.min.js"></script>
+<script src="m3u.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
