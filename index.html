@@ -151,9 +151,9 @@
     <div class="or"><span>or</span></div>
 
     <div class="drop" id="drop" role="button" tabindex="0">
-      <input type="file" id="pl-file" accept=".m3u,.m3u8,text/plain,application/vnd.apple.mpegurl" multiple hidden>
+      <input type="file" id="pl-file" accept=".m3u,.m3u8,.json,text/plain,application/json,application/vnd.apple.mpegurl" multiple hidden>
       <strong>Choose files</strong>
-      <span>or drop one or more .m3u / .m3u8 files here</span>
+      <span>or drop .m3u, .m3u8 or an OpenTV .json export here</span>
     </div>
 
     <details class="bulk">
@@ -171,6 +171,16 @@
     </div>
 
     <p class="hint" id="pl-status"></p>
+
+    <h3 class="sect">Import &amp; export</h3>
+    <p class="hint">Move the whole library to another device or app. Files are written on this device and never uploaded. Provider URLs can contain your login, so share only with people you trust.</p>
+    <div class="row wrap">
+      <button class="btn primary" id="lib-import" type="button">Import file…</button>
+      <button class="btn ghost" id="lib-export-m3u" type="button">Export .m3u</button>
+      <button class="btn ghost" id="lib-export-json" type="button">Export .json</button>
+      <button class="btn ghost" id="lib-copy" type="button">Copy M3U</button>
+    </div>
+    <p class="hint tiny" id="lib-share-info"></p>
 
     <h3 class="sect">TV guide <span class="sect-dim">XMLTV</span></h3>
     <p class="hint">Add an XMLTV file to see what is on now and next. Channel matching uses <code>tvg-id</code>, then the channel name.</p>
@@ -284,6 +294,7 @@
 
 <script src="https://cdn.jsdelivr.net/npm/hls.js@1/dist/hls.min.js"></script>
 <script src="m3u.js"></script>
+<script src="library.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

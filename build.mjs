@@ -11,10 +11,11 @@ import { fileURLToPath } from 'node:url';
 const root = dirname(fileURLToPath(import.meta.url));
 const read = (p) => readFile(join(root, p), 'utf8');
 
-const [html, css, m3u, app] = await Promise.all([
+const [html, css, m3u, library, app] = await Promise.all([
   read('index.html'),
   read('styles.css'),
   read('m3u.js'),
+  read('library.js'),
   read('app.js')
 ]);
 
@@ -31,11 +32,28 @@ let out = html
   .replace('<link rel="stylesheet" href="styles.css">', () => `<style>\n${css}\n</style>`)
   .replace('<script src="https://cdn.jsdelivr.net/npm/hls.js@1/dist/hls.min.js"></script>', () => hlsTag)
   .replace('<script src="m3u.js"></script>', () => `<script>\n${m3u}\n</script>`)
+  .replace('<script src="library.js"></script>', () => `<script>\n${library}\n</script>`)
   .replace('<script src="app.js"></script>', () => `<script>\n${app}\n</script>`)
   .replace('<title>', '<title>');
 
 // Single-file build has no service worker file next to it.
 out = out.replace("navigator.serviceWorker.register('sw.js')", "Promise.reject()");
+
+// Inline an absolute-URL-only catalog so the portable build does not fetch
+// playlists.json next to the file.
+const catalogPath = join(root, 'playlists.json');
+if (existsSync(catalogPath)) {
+  try {
+    const data = JSON.parse(await readFile(catalogPath, 'utf8'));
+    const list = (Array.isArray(data) ? data : data.sources || [])
+      .filter((s) => s && typeof s.name === 'string' && /^https?:\/\//i.test(s.url || ''));
+    const payload = JSON.stringify({ sources: list });
+    out = out.replace(
+      "fetch('playlists.json', { cache: 'no-cache' })",
+      `Promise.resolve({ ok: true, json: function () { return ${payload}; } })`
+    );
+  } catch (e) { /* ignore a malformed catalog */ }
+}
 
 await mkdir(join(root, 'dist'), { recursive: true });
 const target = join(root, 'dist/opentv.html');

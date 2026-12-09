@@ -1086,9 +1086,16 @@
         status.textContent = 'Reading ' + (i + 1) + ' of ' + list.length + ' · ' + file.name + '…';
         return file.text()
           .then(function (text) {
-            var r = parseAndAdd(text, file.name, 'file');
-            added += r.added;
-            dupes += r.dupes;
+            if (/\.json$/i.test(file.name) || /^\s*\{/.test(text)) {
+              var imported = importBundle(text);
+              added += imported.added;
+              dupes += imported.dupes;
+              if (imported.fails) fails.push(file.name + ' (' + imported.fails + ' source' + (imported.fails === 1 ? '' : 's') + ' skipped)');
+            } else {
+              var r = parseAndAdd(text, file.name, 'file');
+              added += r.added;
+              dupes += r.dupes;
+            }
             ok++;
           })
           .catch(function (err) {
@@ -1422,6 +1429,65 @@
     a.click();
     a.remove();
     setTimeout(function () { URL.revokeObjectURL(a.href); }, 15000);
+  }
+
+  function fileStamp() {
+    var d = new Date();
+    var p = function (n) { return String(n).padStart(2, '0'); };
+    return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()) + '-' + p(d.getHours()) + p(d.getMinutes());
+  }
+
+  function downloadText(text, filename, type) {
+    downloadBlob(new Blob([text], { type: type || 'text/plain;charset=utf-8' }), filename);
+  }
+
+  function exportM3U() {
+    if (!store.channels.length) { toast('There is nothing to export yet.'); return; }
+    downloadText(window.Library.toM3U(store.channels), 'opentv-' + fileStamp() + '.m3u', 'audio/x-mpegurl;charset=utf-8');
+    toast('Exported ' + fmt(store.channels.length) + ' channels as M3U.');
+  }
+
+  function exportBundle() {
+    if (!store.channels.length) { toast('There is nothing to export yet.'); return; }
+    var bundle = window.Library.toBundle(store.sources, store.channels);
+    downloadText(JSON.stringify(bundle, null, 2), 'opentv-' + fileStamp() + '.json', 'application/json;charset=utf-8');
+    toast('Exported ' + fmt(store.sources.length) + ' playlist' + (store.sources.length === 1 ? '' : 's') + ' and ' + fmt(store.channels.length) + ' channels.');
+  }
+
+  function copyM3U() {
+    if (!store.channels.length) { toast('There is nothing to copy yet.'); return; }
+    if (!navigator.clipboard || !navigator.clipboard.writeText) {
+      toast('Clipboard is not available here — use Export instead.');
+      return;
+    }
+    navigator.clipboard.writeText(window.Library.toM3U(store.channels)).then(function () {
+      toast('M3U copied to the clipboard.');
+    }, function () {
+      toast('Clipboard was blocked — use Export instead.');
+    });
+  }
+
+  function importBundle(text) {
+    var data = window.Library.parseBundle(text);
+    var groups = Object.create(null);
+    data.channels.forEach(function (c) {
+      (groups[c.sourceId] || (groups[c.sourceId] = [])).push(c);
+    });
+
+    var added = 0, dupes = 0, fails = 0;
+    data.sources.forEach(function (src) {
+      var list = groups[src.id];
+      if (!list || !list.length) return;
+      try {
+        var r = addSource(src.name, src.kind, list);
+        added += r.added;
+        dupes += r.dupes;
+      } catch (e) {
+        if (e && e.friendly) fails++;
+        else throw e;
+      }
+    });
+    return { added: added, dupes: dupes, fails: fails };
   }
 
   function startRecording() {
@@ -1974,6 +2040,12 @@
       renderSourceList();
       renderCatalog();
       if (!catalog.length) loadCatalog();
+      var share = $('#lib-share-info');
+      if (share) {
+        share.textContent = fmt(store.channels.length) + ' channels · ' + fmt(store.sources.length) +
+          ' playlist' + (store.sources.length === 1 ? '' : 's') +
+          ' · M3U works in VLC, Kodi, TiviMate and Jellyfin; .json keeps source names for OpenTV.';
+      }
       openDialog('#dlg-playlist');
     });
     $('#pl-load-url').addEventListener('click', function () {
@@ -2000,6 +2072,10 @@
       if (fileInput.files && fileInput.files.length) readFiles(fileInput.files);
       fileInput.value = '';
     });
+    $('#lib-import').addEventListener('click', function () { fileInput.click(); });
+    $('#lib-export-m3u').addEventListener('click', exportM3U);
+    $('#lib-export-json').addEventListener('click', exportBundle);
+    $('#lib-copy').addEventListener('click', copyM3U);
     $('#pl-load-many').addEventListener('click', function () {
       importUrls($('#pl-urls').value);
     });

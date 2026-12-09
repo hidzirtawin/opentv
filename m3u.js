@@ -12,14 +12,12 @@
 
   function parseExtinf(line) {
     var out = { name: '', group: '', logo: '', tvgId: '', tvgName: '', chno: 0, radio: false };
-    var lastQuote = line.lastIndexOf('"');
-    var comma = line.indexOf(',', lastQuote > -1 ? lastQuote + 1 : line.indexOf(':') + 1);
-    var head = comma > -1 ? line.slice(0, comma) : line;
-    if (comma > -1) out.name = line.slice(comma + 1).trim();
 
     var m;
+    var attrEnd = 0;
     ATTR_RE.lastIndex = 0;
-    while ((m = ATTR_RE.exec(head))) {
+    while ((m = ATTR_RE.exec(line))) {
+      attrEnd = ATTR_RE.lastIndex;
       var key = m[1].toLowerCase();
       var val = m[2].trim();
       if (key === 'tvg-id') out.tvgId = val;
@@ -30,6 +28,12 @@
       else if (key === 'group-title') out.group = val;
       else if (key === 'group') out.group = out.group || val;
     }
+
+    // The title starts after the comma that follows the attributes (or after
+    // the duration when there are none). Titles may legitimately contain commas
+    // and quotes, so never search from the last quote.
+    var comma = line.indexOf(',', attrEnd > 0 ? attrEnd : line.indexOf(':') + 1);
+    if (comma > -1) out.name = line.slice(comma + 1).trim();
     if (!out.name) out.name = out.tvgName || 'Unnamed channel';
     return out;
   }

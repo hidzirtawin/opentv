@@ -5,12 +5,13 @@
 
 'use strict';
 
-var CACHE = 'opentv-shell-v2';
+var CACHE = 'opentv-shell-v3';
 var ASSETS = [
   './',
   'index.html',
   'styles.css',
   'm3u.js',
+  'library.js',
   'app.js',
   'manifest.webmanifest',
   'icon.svg',

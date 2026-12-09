@@ -79,6 +79,19 @@ The built-in demo is nine free, publicly published broadcaster streams: DW Engli
 
 ---
 
+## Import & export
+
+Open **Playlist** and use the *Import & export* row:
+
+- **Import file…** — pick one or more `.m3u` / `.m3u8` files, or an OpenTV `.json` export. Dragging files anywhere on the page does the same.
+- **Export .m3u** — one merged playlist for any other player (VLC, Kodi, TiviMate, Jellyfin, another TV).
+- **Export .json** — a full OpenTV bundle: keeps each source as its own playlist and all channel metadata (`tvg-id`, `tvg-logo`, `tvg-chno`), for moving to another device or backing up.
+- **Copy M3U** — the merged playlist on the clipboard, for pasting into another app.
+
+Everything is generated locally; nothing is uploaded. Playlist URLs often embed your provider login, so treat exported files as credentials.
+
+---
+
 ## TV guide (XMLTV)
 
 **Playlist → TV guide**, then load an uncompressed `.xml` by URL or file. Matching is by `tvg-id`, then channel name.
@@ -160,6 +173,7 @@ Favourites, history, settings, playlists and guide are stored per browser, on th
 | `styles.css` | Dark TV-first UI |
 | `app.js` | Library, guide, player, recording, remote handling |
 | `m3u.js` | M3U/M3U8 parser |
+| `library.js` | M3U/JSON export and bundle import |
 | `serve.js` | Zero-dependency static server |
 | `sw.js` | Offline app-shell service worker |
 | `manifest.webmanifest`, `icon*.svg` | PWA install metadata |
