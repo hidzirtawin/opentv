@@ -55,6 +55,11 @@
       <span id="view-count" class="count"></span>
     </div>
 
+    <div class="pick-banner" id="pick-banner" hidden>
+      <span>Choose a channel for multi-view</span>
+      <button class="btn ghost small" id="pick-cancel" type="button">Cancel</button>
+    </div>
+
     <section class="resume" id="resume" hidden aria-label="Continue watching">
       <div class="resume-head">
         <span>Continue watching</span>
@@ -70,7 +75,7 @@
 
     <footer class="main-foot">
       <span>Plays playlists you have the right to use.</span>
-      <span class="keys">↑↓←→ move · Enter play · <b>/</b> search · <b>0–9</b> channel number · <b>S</b> favourite · <b>F</b> fullscreen · <b>Esc</b> back</span>
+      <span class="keys">↑↓←→ move · Enter play · <b>/</b> search · <b>0–9</b> channel number · <b>S</b> favourite · <b>G</b> multi-view · <b>F</b> fullscreen · <b>Esc</b> back</span>
     </footer>
   </main>
 </div>
@@ -97,6 +102,9 @@
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5v14l9-7z" fill="currentColor"/><rect x="16.8" y="5" width="2.2" height="14" rx="1" fill="currentColor"/></svg>
       </button>
       <button class="icon-btn" id="btn-fav" type="button" aria-label="Favourite">☆</button>
+      <button class="icon-btn" id="btn-multi" type="button" aria-label="Multi-view (G)" title="Multi-view (G)">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="8" height="8" rx="1.6"/><rect x="13" y="3" width="8" height="8" rx="1.6"/><rect x="3" y="13" width="8" height="8" rx="1.6"/><rect x="13" y="13" width="8" height="8" rx="1.6"/></g></svg>
+      </button>
       <button class="icon-btn rec-btn" id="btn-record" type="button" aria-label="Record this channel" title="Record (personal use)" hidden>
         <span class="rec-dot" aria-hidden="true"></span>
       </button>
@@ -122,6 +130,72 @@
     </div>
   </div>
 </section>
+
+<!-- ---------------------------------------------------------- multi-view -->
+<section class="multi" id="multi" hidden aria-hidden="true" aria-label="Multi-view">
+  <div class="multi-top">
+    <button class="icon-btn" id="multi-back" type="button" aria-label="Close multi-view">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    </button>
+    <div class="multi-meta">
+      <div class="multi-title">Multi-view</div>
+      <div class="multi-count" id="multi-count">1 / 4</div>
+    </div>
+    <div class="multi-actions">
+      <button class="btn ghost" id="multi-add" type="button">+ Add channel</button>
+      <button class="icon-btn" id="multi-fs" type="button" aria-label="Fullscreen">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </button>
+    </div>
+  </div>
+  <div class="multi-grid" id="multi-grid" data-count="1">
+    <div class="tile" data-slot="0" tabindex="-1" role="group" aria-label="Multi-view tile 1">
+      <video playsinline muted preload="metadata"></video>
+      <div class="tile-overlay">
+        <svg class="tile-sound" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9v6h4l5 4V5L7 9H3z" fill="currentColor"/><path d="M16.5 12c0-1.7-1-3.2-2.5-3.9v7.8c1.5-.7 2.5-2.2 2.5-3.9z" fill="currentColor"/></svg>
+        <span class="tile-name"></span>
+        <div class="tile-actions">
+          <button class="tile-btn tile-close" type="button" aria-label="Close this tile">✕</button>
+        </div>
+      </div>
+      <div class="tile-state" hidden></div>
+    </div>
+    <div class="tile" data-slot="1" tabindex="-1" role="group" aria-label="Multi-view tile 2">
+      <video playsinline muted preload="metadata"></video>
+      <div class="tile-overlay">
+        <svg class="tile-sound" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9v6h4l5 4V5L7 9H3z" fill="currentColor"/><path d="M16.5 12c0-1.7-1-3.2-2.5-3.9v7.8c1.5-.7 2.5-2.2 2.5-3.9z" fill="currentColor"/></svg>
+        <span class="tile-name"></span>
+        <div class="tile-actions">
+          <button class="tile-btn tile-close" type="button" aria-label="Close this tile">✕</button>
+        </div>
+      </div>
+      <div class="tile-state" hidden></div>
+    </div>
+    <div class="tile" data-slot="2" tabindex="-1" role="group" aria-label="Multi-view tile 3">
+      <video playsinline muted preload="metadata"></video>
+      <div class="tile-overlay">
+        <svg class="tile-sound" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9v6h4l5 4V5L7 9H3z" fill="currentColor"/><path d="M16.5 12c0-1.7-1-3.2-2.5-3.9v7.8c1.5-.7 2.5-2.2 2.5-3.9z" fill="currentColor"/></svg>
+        <span class="tile-name"></span>
+        <div class="tile-actions">
+          <button class="tile-btn tile-close" type="button" aria-label="Close this tile">✕</button>
+        </div>
+      </div>
+      <div class="tile-state" hidden></div>
+    </div>
+    <div class="tile" data-slot="3" tabindex="-1" role="group" aria-label="Multi-view tile 4">
+      <video playsinline muted preload="metadata"></video>
+      <div class="tile-overlay">
+        <svg class="tile-sound" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9v6h4l5 4V5L7 9H3z" fill="currentColor"/><path d="M16.5 12c0-1.7-1-3.2-2.5-3.9v7.8c1.5-.7 2.5-2.2 2.5-3.9z" fill="currentColor"/></svg>
+        <span class="tile-name"></span>
+        <div class="tile-actions">
+          <button class="tile-btn tile-close" type="button" aria-label="Close this tile">✕</button>
+        </div>
+      </div>
+      <div class="tile-state" hidden></div>
+    </div>
+  </div>
+
+  </section>
 
 <!-- ----------------------------------------------------------- playlist -->
 <dialog id="dlg-playlist" class="dlg" aria-labelledby="dlg-playlist-title">

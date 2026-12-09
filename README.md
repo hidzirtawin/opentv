@@ -15,6 +15,7 @@ It is a player, not a content service. No channels are bundled except a handful 
 - **Player** — HLS via hls.js or native HLS, automatic retry, clear CORS/offline errors, previous/next channel.
 - **XMLTV guide** — Now/Next list or a scrollable timeline with a live "now" line; category chips, programme descriptions, 30-second refresh.
 - **Favourites & history** — star channels, continue-watching strip, recently watched view.
+- **Multi-view** — up to four live channels in one grid; arrows choose which tile has sound, Enter opens it full screen.
 - **Recording** — capture the playing channel to a `.webm` file (see limits below).
 - **TV ergonomics** — rebindable keys, on-screen number pad, media-key support, screen wake lock, fullscreen, `?tv=1` mode.
 - **Installable PWA** — offline app shell and fullscreen launch; single-file build for USB sticks.
@@ -75,7 +76,7 @@ https://example.com/live/news.m3u8
 - `tvg-id` / `tvg-name` are used for search and guide matching.
 - `rtmp://`, `rtsp://`, `udp://`, `mms://` entries are detected, counted and hidden by default — browsers cannot play them.
 
-The built-in demo is nine free, publicly published broadcaster streams: DW English, Tagesschau 24, Bloomberg TV, TRT World, NASA TV, Red Bull TV, TRT Müzik, TRT Çocuk and TRT Türk. [`sample-playlist.m3u`](sample-playlist.m3u) is the same set plus Creative-Commons test clips, and [`test-streams.m3u`](test-streams.m3u) is clips only. Stream URLs change; if one dies, take the current URL from the broadcaster's own site.
+The built-in demo is eight free, publicly published broadcaster streams: DW English, Tagesschau 24, Bloomberg TV, TRT World, Red Bull TV, TRT Müzik, TRT Çocuk and TRT Türk. [`sample-playlist.m3u`](sample-playlist.m3u) is the same set plus Creative-Commons test clips, and [`test-streams.m3u`](test-streams.m3u) is clips only. Stream URLs change; if one dies, take the current URL from the broadcaster's own site.
 
 ---
 
@@ -137,6 +138,11 @@ The record button appears in the player bar when a channel is tuned.
 | Fullscreen | `F` |
 | Favourite | `S` |
 | Hide player chrome | `I` |
+| Multi-view | `G` in the player, or the grid button |
+
+### Multi-view
+
+Press `G` (or the grid button in the player bar) to put the current channel into a 2×2 grid, then **Add channel** to fill the remaining tiles. Arrow keys move between tiles and the focused tile is the one you hear; `Enter` opens the focused tile as a normal single view, `X` closes it, `A` adds another, `F` is fullscreen, `Esc` goes back to the channel list. Every tile has its own connection, so four tiles need four streams from your provider.
 
 Media remote buttons (play/pause, next, previous) work where the browser exposes them. Every action above except the arrow/Enter/Esc navigation can be **rebound in Settings → Remote keys**: click a field, press the key, done. Arrow keys, Enter and Esc stay reserved for navigation.
 
