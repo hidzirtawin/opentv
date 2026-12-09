@@ -92,7 +92,7 @@ https://example.com/live/news.m3u8
 - `tvg-id` / `tvg-name` are used for search and guide matching.
 - `rtmp://`, `rtsp://`, `udp://`, `mms://` entries are detected, counted and hidden by default — browsers cannot play them.
 
-The built-in demo is eight free, publicly published broadcaster streams: DW English, Tagesschau 24, Bloomberg TV, TRT World, Red Bull TV, TRT Müzik, TRT Çocuk and TRT Türk. [`sample-playlist.m3u`](sample-playlist.m3u) is the same set plus Creative-Commons test clips, and [`test-streams.m3u`](test-streams.m3u) is clips only. Stream URLs change; if one dies, take the current URL from the broadcaster's own site.
+The built-in demo is 24 free, publicly published broadcaster streams across News, Sports, Music, Kids, Documentary and General — including DW in four languages, ABC/CBS news, TRT's international channels, ARD/WDR/ZDF feeds, KiKA, Red Bull TV and Sport1. [`sample-playlist.m3u`](sample-playlist.m3u) is the same set plus Creative-Commons test clips, and [`test-streams.m3u`](test-streams.m3u) is clips only. Stream URLs change; if one dies, take the current URL from the broadcaster's own site.
 
 ---
 

@@ -148,13 +148,29 @@
 
   var DEMO = [
     { name: 'DW English', group: 'News', url: 'https://dwamdstream102.akamaized.net/hls/live/2015525/dwstream102/index.m3u8' },
+    { name: 'DW Arabic', group: 'News', url: 'https://dwamdstream103.akamaized.net/hls/live/2015526/dwstream103/index.m3u8' },
+    { name: 'DW Español', group: 'News', url: 'https://dwamdstream104.akamaized.net/hls/live/2015530/dwstream104/index.m3u8' },
+    { name: 'DW Russian', group: 'News', url: 'https://dwamdstream110.akamaized.net/hls/live/2017971/dwstream110/master.m3u8' },
     { name: 'Tagesschau 24', group: 'News', url: 'https://tagesschau.akamaized.net/hls/live/2020115/tagesschau/tagesschau_1/master.m3u8' },
     { name: 'Bloomberg TV', group: 'News', url: 'https://www.bloomberg.com/media-manifest/streams/us.m3u8' },
+    { name: 'ABC News Live', group: 'News', url: 'https://abcnews-streams.akamaized.net/hls/live/2023560/abcnewshudson1/master.m3u8' },
+    { name: 'CBS News', group: 'News', url: 'https://cbsn-us.cbsnstream.cbsnews.com/out/v1/55a8648e8f134e82a470f83d562deeca/master.m3u8' },
+    { name: 'ABC News Australia', group: 'News', url: 'https://abc-news-dmd-streams-1.akamaized.net/out/v1/701126012d044971b3fa89406a440133/index.m3u8' },
     { name: 'TRT World', group: 'News', url: 'https://tv-trtworld.medya.trt.com.tr/master.m3u8' },
+    { name: 'TRT Haber', group: 'News', url: 'https://tv-trthaber.medya.trt.com.tr/master.m3u8' },
+    { name: 'ZDFinfo', group: 'Documentary', url: 'https://r.eu.cdn-redge.media/livehls/oeu/mt/live/zdfinfo/live.livx/playlist.m3u8' },
     { name: 'Red Bull TV', group: 'Sports', url: 'https://rbmn-live.akamaized.net/hls/live/590964/BoRB-AT/master.m3u8' },
+    { name: 'Sport1', group: 'Sports', url: 'https://r.eu.cdn-redge.media/livehls/oeu/mt/live/sport1/live.livx/playlist.m3u8' },
     { name: 'TRT Müzik', group: 'Music', url: 'https://tv-trtmuzik.medya.trt.com.tr/master.m3u8' },
     { name: 'TRT Çocuk', group: 'Kids', url: 'https://tv-trtcocuk.medya.trt.com.tr/master.m3u8' },
-    { name: 'TRT Türk', group: 'General', url: 'https://tv-trtturk.medya.trt.com.tr/master.m3u8' }
+    { name: 'KiKA', group: 'Kids', url: 'https://kikahls.akamaized.net/hls/live/2022690/livetvkika_ww/master.m3u8' },
+    { name: 'TRT Türk', group: 'General', url: 'https://tv-trtturk.medya.trt.com.tr/master.m3u8' },
+    { name: 'TRT 1', group: 'General', url: 'https://tv-trt1.medya.trt.com.tr/master.m3u8' },
+    { name: 'TRT Avaz', group: 'General', url: 'https://tv-trtavaz.medya.trt.com.tr/master.m3u8' },
+    { name: 'TRT Kurdi', group: 'General', url: 'https://tv-trtkurdi.medya.trt.com.tr/master.m3u8' },
+    { name: 'Das Erste International', group: 'General', url: 'https://daserste-live.ard-mcdn.de/daserste/live/hls/int/master.m3u8' },
+    { name: 'WDR', group: 'General', url: 'https://wdrfsww247.akamaized.net/hls/live/2009628/wdr_msl4_fs247ww/master.m3u8' },
+    { name: 'ARD-alpha', group: 'General', url: 'https://mcdn.br.de/br/fs/ard_alpha/hls/de/master.m3u8' }
   ];
 
   var DEMO_SOURCE_NAME = 'Demo & free channels';

@@ -3,7 +3,7 @@
     {
       "name": "OpenTV sample",
       "url": "sample-playlist.m3u",
-      "note": "Eight free broadcaster streams plus four test clips"
+      "note": "24 free broadcaster streams plus four test clips"
     },
     {
       "name": "Test patterns & clips",
