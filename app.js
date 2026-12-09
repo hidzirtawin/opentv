@@ -3841,6 +3841,8 @@
     bind();
     var relayNote = $('#relay-note');
     if (relayNote) relayNote.hidden = !relayBase;
+    var staticNote = $('#static-note');
+    if (staticNote) staticNote.hidden = !!relayBase;
     if (!canRecord()) btnRecord.hidden = true;
 
     if ('serviceWorker' in navigator && location.protocol.indexOf('http') === 0) {
