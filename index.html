@@ -262,6 +262,12 @@
     <h3 class="sect">Loaded playlists</h3>
     <div id="src-list" class="src-list"></div>
 
+    <div id="saved-box" hidden>
+      <h3 class="sect">Saved links <span class="sect-dim">couldn’t load</span></h3>
+      <p class="hint tiny">Kept so you can retry later — for example from a server where the local relay is running. These add no channels until they load.</p>
+      <div id="saved-list" class="src-list"></div>
+    </div>
+
     <h3 class="sect">Suggested sources</h3>
     <p class="hint">Read from <code>playlists.json</code> on the server. Edit that file to list providers you use. Files in the <code>media/</code> folder appear here when you run <code>node serve.js</code>.</p>
     <div id="catalog" class="src-list"></div>
@@ -309,7 +315,7 @@
 
     <details class="bulk">
       <summary>Bulk import — several playlist URLs</summary>
-      <p class="hint tiny">One URL per line, up to 20. Each playlist is fetched and merged; failures are listed.</p>
+      <p class="hint tiny">One URL per line, up to 20. Each playlist is fetched and merged; failures are listed and kept under Saved links.</p>
       <textarea id="pl-urls" rows="4" spellcheck="false" placeholder="https://example.com/list-one.m3u&#10;https://example.com/list-two.m3u8"></textarea>
       <div class="row">
         <button class="btn primary" id="pl-load-many" type="button">Import URLs</button>

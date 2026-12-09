@@ -143,7 +143,8 @@ function handleRelay(req, res, params) {
           send(req, res, 502, 'text/plain; charset=utf-8', 'Relay failed: playlist too large');
           return;
         }
-        const body = rewriteManifest(text, upstream.url || target.href);
+        // raw=1: import the original playlist untouched (no segment rewriting).
+        const body = params.get('raw') ? text : rewriteManifest(text, upstream.url || target.href);
         out['Content-Length'] = Buffer.byteLength(body);
         res.writeHead(upstream.status === 206 ? 200 : upstream.status, out);
         res.end(body);

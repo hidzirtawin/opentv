@@ -214,7 +214,8 @@
     guide: 'opentv.guide.v1',
     favs: 'opentv.favourites.v1',
     recents: 'opentv.recents.v1',
-    settings: 'opentv.settings.v1'
+    settings: 'opentv.settings.v1',
+    saved: 'opentv.savedSources.v1'
   };
 
   var DEFAULT_KEYS = {
@@ -347,7 +348,7 @@
       return {
         id: hash((c.url || '') + '|' + (c.name || '')),
         insecure: insecure,
-        blockedHttps: insecure && location.protocol === 'https:',
+        blockedHttps: insecure && location.protocol === 'https:' && !relayBase,
         name: c.name || 'Unnamed channel',
         tvgName: c.tvgName || '',
         tvgId: c.tvgId || '',
@@ -695,7 +696,7 @@
       fallback();
     }
     if (c.adult) thumb.appendChild(el('span', { class: 'badge adult', text: '18+' }));
-    if (c.blockedHttps) thumb.appendChild(el('span', { class: 'badge https', text: 'http', title: 'http:// stream — blocked on this HTTPS site' }));
+    if (c.blockedHttps && !relayBase) thumb.appendChild(el('span', { class: 'badge https', text: 'http', title: 'http:// stream — blocked on this HTTPS site' }));
     if (!c.supported) thumb.appendChild(el('span', { class: 'badge unsupported', text: 'unsupported' }));
     return thumb;
   }
@@ -1099,7 +1100,7 @@
       sourceName: c.sourceName || (sources[0] && sources[0].name) || 'Playlist',
       num: 0,
       insecure: insecure,
-      blockedHttps: insecure && location.protocol === 'https:',
+      blockedHttps: insecure && location.protocol === 'https:' && !relayBase,
       supported: isSupported(c.url),
       adult: isAdult(c)
     };
@@ -1191,12 +1192,68 @@
     renumber();
   }
 
+  function readSavedSources() {
+    var list = readJSON(KEYS.saved, []);
+    return Array.isArray(list) ? list.filter(function (x) { return x && typeof x.url === 'string'; }) : [];
+  }
+
+  function rememberSavedSource(url, name, reason) {
+    var list = readSavedSources();
+    var hit = list.filter(function (x) { return x.url === url; })[0];
+    if (hit) {
+      hit.at = Date.now();
+      hit.reason = reason || '';
+      if (name) hit.name = name;
+    } else {
+      list.unshift({ url: url, name: name || hostLabel(url), reason: reason || '', at: Date.now() });
+    }
+    writeJSON(KEYS.saved, list.slice(0, 50));
+    renderSavedList();
+  }
+
+  function forgetSavedSource(url) {
+    var list = readSavedSources().filter(function (x) { return x.url !== url; });
+    writeJSON(KEYS.saved, list);
+    renderSavedList();
+  }
+
+  function renderSavedList() {
+    var box = $('#saved-box');
+    var host = $('#saved-list');
+    if (!box || !host) return;
+    var list = readSavedSources();
+    host.textContent = '';
+    box.hidden = !list.length;
+
+    list.forEach(function (item) {
+      var retry = el('button', {
+        class: 'icon-btn small', type: 'button', text: '↻',
+        'aria-label': 'Retry ' + item.name, title: 'Retry this URL'
+      });
+      retry.addEventListener('click', function () { loadFromUrl(item.url, item.name); });
+
+      var drop = el('button', {
+        class: 'icon-btn small', type: 'button', text: '✕',
+        'aria-label': 'Forget ' + item.name, title: 'Forget this URL'
+      });
+      drop.addEventListener('click', function () { forgetSavedSource(item.url); });
+
+      host.appendChild(el('div', { class: 'src-row' },
+        el('span', { class: 'src-name', text: item.name }),
+        el('span', { class: 'src-meta', text: 'not loaded' + (item.reason ? ' · ' + item.reason : '') }),
+        retry,
+        drop
+      ));
+    });
+  }
+
   function renderSourceList() {
     var host = $('#src-list');
     host.textContent = '';
 
     if (!store.sources.length) {
       host.appendChild(el('p', { class: 'hint', text: 'No playlists loaded.' }));
+      renderSavedList();
       return;
     }
 
@@ -1216,6 +1273,8 @@
       );
       host.appendChild(rowEl);
     });
+
+    renderSavedList();
   }
 
   function parseAndAdd(text, name, kind) {
@@ -1232,32 +1291,34 @@
     var status = $('#pl-status');
     status.textContent = 'Fetching…';
     status.className = 'hint';
-    fetch(url, { credentials: 'omit', referrerPolicy: 'no-referrer' })
-      .then(function (res) {
-        if (!res.ok) throw new Error('HTTP ' + res.status);
-        return res.text();
-      })
+    return fetchTextTimeout(url, 20000)
       .then(function (text) {
         var r = parseAndAdd(text, label || hostLabel(url), 'url');
+        forgetSavedSource(url);
         if (r.noNew) {
           status.className = 'hint';
           status.textContent = 'No new channels — all ' + fmt(r.dupes) + ' are already in your library.';
-          return;
+          return true;
         }
         status.textContent = 'Added ' + fmt(r.added) + ' channels' +
           (r.dupes ? ' (' + fmt(r.dupes) + ' duplicates skipped)' : '') +
           (r.unsupported ? ' · ' + fmt(r.unsupported) + ' hidden: browser cannot play that protocol' : '') + '.';
         status.className = 'hint ok';
         $('#pl-url').value = '';
+        return true;
       })
       .catch(function (err) {
         status.className = 'hint err';
         if (err && err.friendly) {
           status.textContent = err.message;
-          return;
+          return false;
         }
-        status.textContent = 'Could not load that playlist (' + err.message + '). ' +
-          'The server may block browser requests (CORS) or the URL needs a login. Download the file and open it instead.';
+        var reason = err && err.message ? err.message : 'failed';
+        rememberSavedSource(url, label || hostLabel(url), reason);
+        status.textContent = 'Could not load that playlist (' + reason + '). ' +
+          'Saved the URL under Saved links — use ↻ there to retry.' +
+          (relayBase ? '' : ' Running node serve.js adds the local relay.');
+        return false;
       });
   }
 
@@ -1351,26 +1412,26 @@
       chain = chain.then(function () {
         status.className = 'hint';
         status.textContent = 'Importing ' + (i + 1) + ' of ' + urls.length + '…';
-        return fetch(url, { credentials: 'omit', referrerPolicy: 'no-referrer' })
-          .then(function (res) {
-            if (!res.ok) throw new Error('HTTP ' + res.status);
-            return res.text();
-          })
+        return fetchTextTimeout(url, 20000)
           .then(function (body) {
             var r = parseAndAdd(body, hostLabel(url), 'url');
+            forgetSavedSource(url);
             added += r.added;
             dupes += r.dupes;
             ok++;
           })
           .catch(function (err) {
-            fails.push(hostLabel(url) + ' (' + (err && err.message ? err.message : 'failed') + ')');
+            var reason = err && err.message ? err.message : 'failed';
+            rememberSavedSource(url, hostLabel(url), reason);
+            fails.push(hostLabel(url) + ' (' + reason + ')');
           });
       });
     });
 
     chain.then(function () {
       status.className = fails.length ? 'hint err' : 'hint ok';
-      status.textContent = bulkSummary(added, dupes, ok, urls.length, fails);
+      status.textContent = bulkSummary(added, dupes, ok, urls.length, fails) +
+        (fails.length ? ' Failed URLs are kept under Saved links.' : '');
       if (added) $('#pl-urls').value = '';
     });
   }
@@ -1406,7 +1467,19 @@
     return (parts.length ? host + ' / ' + parts.join(' / ') : host).slice(0, 80);
   }
 
-  function fetchTextTimeout(url, timeout) {
+  function relayPlaylistUrl(url) {
+    return playableUrl(url) + '&raw=1';
+  }
+
+  function playlistSources(url) {
+    if (!relayBase) return [url];
+    if (/^http:\/\//i.test(url)) return [relayPlaylistUrl(url)];
+    // Relay first: the relay is same-origin, so a CORS-blocked playlist loads
+    // without a failed cross-origin attempt. Direct stays as a fallback.
+    return [relayPlaylistUrl(url), url];
+  }
+
+  function fetchOnce(url, timeout) {
     var ctrl = (typeof AbortController !== 'undefined') ? new AbortController() : null;
     var timer = ctrl ? setTimeout(function () { ctrl.abort(); }, timeout) : 0;
     return fetch(url, {
@@ -1421,6 +1494,25 @@
     }).finally(function () {
       if (timer) clearTimeout(timer);
     });
+  }
+
+  function fetchTextTimeout(url, timeout) {
+    var list = playlistSources(url);
+    var i = 0;
+    var reasons = [];
+    function next(lastErr) {
+      if (i >= list.length) {
+        var text = reasons.join(' / ');
+        return Promise.reject(text ? new Error(text) : lastErr);
+      }
+      var target = list[i++];
+      return fetchOnce(target, timeout).catch(function (err) {
+        var msg = err && err.message ? err.message : 'failed';
+        if (reasons.indexOf(msg) === -1) reasons.push(msg);
+        return next(err);
+      });
+    }
+    return next();
   }
 
   function importPlaylistText(body, urlObj) {
@@ -1579,17 +1671,18 @@
 
   function playDirectUrl(raw) {
     var status = $('#direct-status');
+    var text = String(raw || '').trim();
     var u;
     try {
-      u = new URL(String(raw || '').trim());
+      u = new URL(text);
     } catch (e) {
       status.className = 'hint err';
-      status.textContent = 'Enter a full http(s) media URL.';
+      status.textContent = 'Enter a full media URL, e.g. https://example.com/stream.m3u8 or srt://host:9000.';
       return;
     }
-    if (!/^https?:$/.test(u.protocol)) {
+    if (!/^[a-z][a-z0-9+.-]*:\/\//i.test(text)) {
       status.className = 'hint err';
-      status.textContent = 'Enter a full http(s) media URL.';
+      status.textContent = 'Enter a full media URL, e.g. https://example.com/stream.m3u8 or srt://host:9000.';
       return;
     }
 
@@ -1630,13 +1723,18 @@
         sourceName: 'Direct URL',
         num: 0,
         insecure: insecure,
-        blockedHttps: insecure && location.protocol === 'https:',
-        supported: true,
+        blockedHttps: insecure && location.protocol === 'https:' && !relayBase,
+        supported: isSupported(u.href),
         adult: isAdult({ name: name, group: 'Direct URL' })
       };
     }
 
     closeDialog('#dlg-playlist');
+
+    if (!ch.supported) {
+      toast('Saved under “Direct URL”. This browser can’t play ' + u.protocol + ' links, but the entry is kept in your library.', 6500);
+      return;
+    }
     tune(ch, { force: true });
   }
 
@@ -2180,7 +2278,7 @@
 
   function tune(ch, opts) {
     if (!ch) return;
-    if (ch.blockedHttps) {
+    if (ch.blockedHttps && !relayBase) {
       toast('This stream is http:// and the app is on https://, so the browser blocks it. Open the app from the local server (http://localhost:8300) to play it.', 6500);
       return;
     }
@@ -2587,7 +2685,7 @@
   function startPreview(card) {
     if (!previewAllowed() || !card.isConnected) return;
     var ch = channelById(card.dataset.id);
-    if (!ch || !ch.supported || ch.blockedHttps) return;
+    if (!ch || !ch.supported || (ch.blockedHttps && !relayBase)) return;
 
     destroyPreview();
 
@@ -2833,7 +2931,7 @@
 
   function multiAdd(ch) {
     if (!ch) return -1;
-    if (ch.blockedHttps) {
+    if (ch.blockedHttps && !relayBase) {
       toast('This stream is http:// and the app is on https://, so the browser blocks it.', 6000);
       return -1;
     }
@@ -3303,7 +3401,7 @@
     $('#set-tv').checked = settings.tv;
     var info = $('#set-info');
     if (info) {
-      var blockedCount = store.channels.filter(function (c) { return c.blockedHttps; }).length;
+      var blockedCount = store.channels.filter(function (c) { return c.blockedHttps && !relayBase; }).length;
       info.textContent = fmt(store.channels.length) + ' channels from ' + store.sources.length +
         (store.sources.length === 1 ? ' playlist' : ' playlists') + ' · ' + fmt(flagged) + ' flagged 18+' +
         (blockedCount ? ' · ' + fmt(blockedCount) + ' http-only (blocked on HTTPS)' : '') +

@@ -59,10 +59,10 @@ node serve.js            # http://localhost:8300
 
 Open **Playlist** and add sources however you like:
 
-- **Direct media URL** — paste an `.m3u8` or media-file link in *Play a direct media URL* to play it immediately. It's saved under the **Direct URL** source so it behaves like any other channel.
-- **One URL** — paste it and press *Add playlist*.
+- **Direct media URL** — paste an `.m3u8` or media-file link in *Play a direct media URL* to play it immediately. It's saved under the **Direct URL** source so it behaves like any other channel. Any URL scheme is accepted; if the browser cannot play it (e.g. `srt://`), the entry is still saved.
+- **One URL** — paste it and press *Add playlist*. If it cannot be read (CORS, offline, login), the URL is kept under **Saved links** with a retry button.
 - **Files** — choose or drop one or many `.m3u` / `.m3u8` files at once.
-- **Bulk URLs** — expand *Bulk import*, paste up to 20 playlist URLs (one per line), and import them in one go. Failures are listed per source.
+- **Bulk URLs** — expand *Bulk import*, paste up to 20 playlist URLs (one per line), and import them in one go. Failures are listed per source and kept under **Saved links**.
 - **Nested directory** — expand *Import nested playlists*, paste a directory URL from a server you control, and the app follows same-host folder links (up to 3 levels deep, 100 folders, 50 playlists) and imports every `.m3u` / `.m3u8` / OpenTV `.json` it finds. Use **Stop** to cancel a scan. The server must allow browser requests (CORS).
 - **Suggested sources** — entries from [`playlists.json`](playlists.json) appear at the top with an *Add* button.
 
@@ -123,6 +123,7 @@ This is deliberately **not** a public URL proxy — it only serves files inside 
 
 - `http://` streams are fetched by the server, so an HTTPS page has no mixed-content block;
 - sources that omit `Access-Control-Allow-Origin` still play, because the browser only talks to your own server — HTTPS channels are tried directly first and retried through the relay if the browser blocks them;
+- playlist URLs are fetched through the relay too (in raw mode), so a CORS-blocked M3U/M3U8 can still be imported while the relay is running;
 - HLS manifests are rewritten so variants, segments, init maps and keys all come back through the relay;
 - byte ranges are passed through, so MP4 seeking works.
 
