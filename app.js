@@ -990,7 +990,7 @@
     return addSource(name, kind, channels);
   }
 
-  function loadFromUrl(url) {
+  function loadFromUrl(url, label) {
     var status = $('#pl-status');
     status.textContent = 'Fetching…';
     status.className = 'hint';
@@ -1000,7 +1000,7 @@
         return res.text();
       })
       .then(function (text) {
-        var r = parseAndAdd(text, hostLabel(url), 'url');
+        var r = parseAndAdd(text, label || hostLabel(url), 'url');
         if (r.noNew) {
           status.className = 'hint';
           status.textContent = 'No new channels — all ' + fmt(r.dupes) + ' are already in your library.';
@@ -1132,7 +1132,7 @@
         )
       );
       var add = el('button', { class: 'btn ghost small', type: 'button', text: 'Add' });
-      add.addEventListener('click', function () { loadFromUrl(url); });
+      add.addEventListener('click', function () { loadFromUrl(url, src.name); });
       row.appendChild(add);
       host.appendChild(row);
     });
