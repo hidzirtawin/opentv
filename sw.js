@@ -45,6 +45,7 @@ self.addEventListener('fetch', function (event) {
   var url;
   try { url = new URL(req.url); } catch (e) { return; }
   if (url.origin !== location.origin) return;          // CDN / streams: passthrough
+  if (url.pathname.indexOf('/media/') === 0 || url.pathname.indexOf('/api/') === 0) return;
   if (req.headers.has('range')) return;                 // media range requests
 
   event.respondWith(

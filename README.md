@@ -41,6 +41,8 @@ node serve.js            # http://localhost:8300
   ```sh
   docker build -t opentv .
   docker run -p 8300:8300 opentv
+  # with your own media folder:
+  docker run -p 8300:8300 -v "$PWD/media:/app/media" opentv
   ```
 - **Single file:** `node build.mjs` → `dist/opentv.html` (CSS, app and hls.js inlined; works from `file://` or any static host).
 - **Netlify / Vercel / Cloudflare Pages:** publish the repository root as a static site; no build command needed.
@@ -82,6 +84,25 @@ https://example.com/live/news.m3u8
 The built-in demo is eight free, publicly published broadcaster streams: DW English, Tagesschau 24, Bloomberg TV, TRT World, Red Bull TV, TRT Müzik, TRT Çocuk and TRT Türk. [`sample-playlist.m3u`](sample-playlist.m3u) is the same set plus Creative-Commons test clips, and [`test-streams.m3u`](test-streams.m3u) is clips only. Stream URLs change; if one dies, take the current URL from the broadcaster's own site.
 
 ---
+
+## Local media (no proxy, no CORS)
+
+If the streams are files you own, keep them next to the app and let the included server index them — same origin, no proxy and no CORS headers involved:
+
+```
+media/Sport/f1/index.m3u8      -> channel "f1", group "Sport" (HLS folder)
+media/Sport/highlights.mp4     -> channel "highlights", group "Sport"
+media/radio.mp3                -> group "Local media"
+```
+
+Run `node serve.js`. It scans the folder and adds **Local media (this server)** to the Playlist window, backed by a generated `/media/index.m3u`. Names come from file/folder names, groups from the top-level folder. A folder containing an `.m3u8` is treated as one HLS channel and not scanned deeper.
+
+- Supported: mp4, m4v, webm, ogv, mov, mkv, mp3, m4a, aac, ogg, flac, wav, `.m3u8`.
+- The server sends byte ranges (HTTP 206) so MP4 and HLS seeking work, and correct MIME types for `.m3u8`, `.ts` and `.m4s`.
+- `media/` is gitignored except its README, so your files are never committed.
+- Docker: mount a folder at `/app/media` (declared as a volume).
+
+This is deliberately **not** a URL proxy — it only serves files inside `media/`. For a remote server you control, send the CORS headers at that server instead.
 
 ## Import & export
 
@@ -170,6 +191,7 @@ Favourites, history, settings, playlists and guide are stored per browser, on th
 - **Codecs.** H.264/AAC works everywhere; some HEVC/AC-3 channels won't play depending on the device.
 - **Recording** is limited by the browser's capture rules described above; it is not a DVR and cannot record DRM or tainted media directly.
 - **Guide** is XMLTV now/next only: no reminders, catch-up or gzip.
+- **No CORS proxy.** If a provider blocks browser playback, the fix is at that server (send `Access-Control-Allow-Origin` on playlists *and* segments) or an external player — not a relay in this app. Files you own can be served same-origin from `media/`.
 - **Not a content source.** Nothing here circumvents paywalls, logins or geographic restrictions.
 
 ---
@@ -189,7 +211,8 @@ Bundled/optional third-party code: [hls.js](https://github.com/video-dev/hls.js)
 | `app.js` | Library, guide, player, recording, remote handling |
 | `m3u.js` | M3U/M3U8 parser |
 | `library.js` | M3U/JSON export and bundle import |
-| `serve.js` | Zero-dependency static server |
+| `media-index.js` | Scans `media/` into a generated playlist |
+| `serve.js` | Static server with range requests, media index and catalog injection |
 | `sw.js` | Offline app-shell service worker |
 | `manifest.webmanifest`, `icon*.svg` | PWA install metadata |
 | `build.mjs` | Single-file build (`dist/opentv.html`) |
@@ -197,6 +220,7 @@ Bundled/optional third-party code: [hls.js](https://github.com/video-dev/hls.js)
 | `sample-playlist.m3u` | Legal example playlist |
 | `test-streams.m3u` | Creative-Commons test clips |
 | `playlists.json` | Suggested-sources catalog |
+| `media/` | Your local video/music channels (gitignored) |
 | `LICENSE` | MIT licence |
 
 Player engine: [hls.js](https://github.com/video-dev/hls.js) (Apache-2.0), loaded from a CDN or inlined by the build. Everything else is plain HTML/CSS/JS — no framework, no build step required, no tracking.
