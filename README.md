@@ -1,5 +1,7 @@
 # OpenTV
 
+[![License: MIT](https://img.shields.io/badge/License-MIT-35e0a1.svg)](LICENSE)
+
 **Live:** https://hidzirtawin.github.io/opentv/ · TV mode: https://hidzirtawin.github.io/opentv/?tv=1
 
 A self-hosted, TV-first IPTV player: big cards, remote-friendly navigation, merged playlists, an XMLTV guide with a timeline, recording, and playback of any **M3U / M3U8 playlist you are allowed to use**.
@@ -172,6 +174,12 @@ Favourites, history, settings, playlists and guide are stored per browser, on th
 
 ---
 
+## Licence
+
+OpenTV is released under the [MIT licence](LICENSE) — use, modify, fork and redistribute it, including commercially, keeping the copyright notice.
+
+Bundled/optional third-party code: [hls.js](https://github.com/video-dev/hls.js) is Apache-2.0; the demo playlist only points at streams published by their broadcasters.
+
 ## Files
 
 | File | Purpose |
@@ -189,5 +197,6 @@ Favourites, history, settings, playlists and guide are stored per browser, on th
 | `sample-playlist.m3u` | Legal example playlist |
 | `test-streams.m3u` | Creative-Commons test clips |
 | `playlists.json` | Suggested-sources catalog |
+| `LICENSE` | MIT licence |
 
 Player engine: [hls.js](https://github.com/video-dev/hls.js) (Apache-2.0), loaded from a CDN or inlined by the build. Everything else is plain HTML/CSS/JS — no framework, no build step required, no tracking.
