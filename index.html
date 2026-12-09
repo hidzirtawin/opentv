@@ -39,8 +39,8 @@
       <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3.2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 2.8v2.4M12 18.8v2.4M2.8 12h2.4M18.8 12h2.4M5.5 5.5l1.7 1.7M16.8 16.8l1.7 1.7M18.5 5.5l-1.7 1.7M7.2 16.8l-1.7 1.7" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
       <span class="btn-label">Settings</span>
     </button>
-    <button class="btn ghost" id="btn-keypad" type="button" aria-label="Number pad (N)" title="Number pad (N)">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><g fill="currentColor"><circle cx="7" cy="6" r="1.6"/><circle cx="12" cy="6" r="1.6"/><circle cx="17" cy="6" r="1.6"/><circle cx="7" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="17" cy="12" r="1.6"/><circle cx="7" cy="18" r="1.6"/><circle cx="12" cy="18" r="1.6"/><circle cx="17" cy="18" r="1.6"/></g></svg>
+    <button class="btn ghost" id="btn-filters" type="button" aria-label="Filters and categories" title="Filters and categories">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18l-7 8v5l-4 2v-7L3 5z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>
     </button>
     <button class="btn ghost" id="btn-reload" type="button" aria-label="Reload app" title="Reload app">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.34-5.66M20 4v4h-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
@@ -210,6 +210,44 @@
   </div>
 
   </section>
+
+
+<!-- ------------------------------------------------------ filters dialog -->
+<dialog id="dlg-filters" class="dlg" aria-labelledby="dlg-filters-title">
+  <div class="dlg-head">
+    <h2 id="dlg-filters-title">Filters &amp; categories</h2>
+    <button class="icon-btn" type="button" data-close aria-label="Close">✕</button>
+  </div>
+  <div class="dlg-body">
+    <h3 class="sect">Content</h3>
+    <div class="geo-grid">
+      <label class="field"><span>Country</span><select id="f-country"></select></label>
+      <label class="field"><span>Language</span><select id="f-language"></select></label>
+    </div>
+
+    <div class="setting-block">
+      <div class="switch-text">
+        <strong>Adult / NSFW</strong>
+        <small id="f-adult-count">No channels flagged.</small>
+      </div>
+      <div class="seg" id="f-adult-mode" role="group" aria-label="Adult channel filter">
+        <button class="seg-btn" type="button" data-mode="hide">Hide</button>
+        <button class="seg-btn" type="button" data-mode="show">Show</button>
+        <button class="seg-btn" type="button" data-mode="only">Only</button>
+      </div>
+    </div>
+
+    <h3 class="sect">Categories <span class="sect-dim" id="f-cat-count"></span></h3>
+    <p class="hint tiny">Uncheck a category to hide it everywhere. This is stored on this device.</p>
+    <div class="cat-list" id="f-cats"></div>
+
+    <div class="row wrap">
+      <button class="btn ghost" id="f-cats-all" type="button">Show all categories</button>
+      <button class="btn ghost" id="f-cats-none" type="button">Hide all</button>
+      <button class="btn ghost" id="f-clear" type="button">Clear filters</button>
+    </div>
+  </div>
+</dialog>
 
 <!-- ----------------------------------------------------------- playlist -->
 <dialog id="dlg-playlist" class="dlg" aria-labelledby="dlg-playlist-title">

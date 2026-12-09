@@ -189,6 +189,7 @@
     previews: true,
     tv: false,
     guideMode: 'list',
+    hiddenGroups: [],
     playbackRate: 1,
     keys: Object.assign({}, DEFAULT_KEYS)
   }, readJSON(KEYS.settings, {}));
@@ -198,6 +199,7 @@
   if (!settings.adultMode) settings.adultMode = settings.hideAdult === false ? 'show' : 'hide';
   if (['hide', 'show', 'only'].indexOf(settings.adultMode) === -1) settings.adultMode = 'hide';
   if ([0.5, 0.75, 1, 1.25, 1.5, 2].indexOf(settings.playbackRate) === -1) settings.playbackRate = 1;
+  if (!Array.isArray(settings.hiddenGroups)) settings.hiddenGroups = [];
 
   var store = {
     sources: [],
@@ -340,10 +342,16 @@
     }).length;
   }
 
-  function baseChannels() {
+  function contentChannels() {
     return store.channels.filter(function (c) {
       if (!settings.showUnsupported && !c.supported) return false;
       return contentAllowed(c);
+    });
+  }
+
+  function baseChannels() {
+    return contentChannels().filter(function (c) {
+      return settings.hiddenGroups.indexOf(c.group) === -1;
     });
   }
 
@@ -385,38 +393,44 @@
     });
   }
 
-  function refreshGeoFilters() {
-    var host = $('#filters');
-    if (!host) return;
-
+  function geoOptions() {
     var countries = Object.create(null);
     var langs = Object.create(null);
-    baseChannels().forEach(function (c) {
+    contentChannels().forEach(function (c) {
       var co = countryOf(c);
       if (co) countries[co] = (countries[co] || 0) + 1;
       var lg = languageOf(c);
       if (lg) langs[lg] = (langs[lg] || 0) + 1;
     });
-
-    var countrySel = $('#filter-country');
-    var langSel = $('#filter-language');
-
-    function fill(sel, allLabel, values, current, clear) {
-      sel.textContent = '';
-      sel.appendChild(el('option', { value: '', text: allLabel }));
-      Object.keys(values).sort().forEach(function (v) {
-        sel.appendChild(el('option', { value: v, text: v + ' (' + fmt(values[v]) + ')' }));
-      });
-      if (current && values[current]) sel.value = current;
-      else { sel.value = ''; clear(); }
-    }
-
-    fill(countrySel, 'All countries', countries, store.country, function () { store.country = ''; });
-    fill(langSel, 'All languages', langs, store.language, function () { store.language = ''; });
-
-    host.hidden = !Object.keys(countries).length;
-    $('#filter-clear').hidden = !store.country && !store.language;
+    return { countries: countries, langs: langs };
   }
+
+  function fillSelect(sel, allLabel, values, current) {
+    if (!sel) return false;
+    sel.textContent = '';
+    sel.appendChild(el('option', { value: '', text: allLabel }));
+    Object.keys(values).sort().forEach(function (v) {
+      sel.appendChild(el('option', { value: v, text: v + ' (' + fmt(values[v]) + ')' }));
+    });
+    if (current && values[current]) { sel.value = current; return true; }
+    sel.value = '';
+    return false;
+  }
+
+  function refreshGeoFilters() {
+    var host = $('#filters');
+    if (!host) return;
+
+    var opts = geoOptions();
+    if (!fillSelect($('#filter-country'), 'All countries', opts.countries, store.country)) store.country = '';
+    if (!fillSelect($('#filter-language'), 'All languages', opts.langs, store.language)) store.language = '';
+
+    host.hidden = !Object.keys(opts.countries).length;
+    $('#filter-clear').hidden = !store.country && !store.language && !settings.hiddenGroups.length;
+
+    if ($('#dlg-filters').open) renderFilterDialog();
+  }
+
 
   /* ------------------------------------------------------------------- EPG */
 
@@ -1433,6 +1447,97 @@
         status.className = 'hint err';
         status.textContent = 'Could not load the guide (' + err.message + ').';
       });
+  }
+
+  function clearAllFilters() {
+    store.country = '';
+    store.language = '';
+    settings.hiddenGroups = [];
+    saveSettings();
+    refreshGeoFilters();
+    renderSidebar();
+    applyView();
+    if ($('#dlg-filters').open) renderFilterDialog();
+  }
+
+  /* ------------------------------------------------------- filters dialog */
+
+  function groupCountsAll() {
+    var groups = Object.create(null);
+    contentChannels().forEach(function (c) { groups[c.group] = (groups[c.group] || 0) + 1; });
+    return groups;
+  }
+
+  function renderFilterDialog() {
+    var cats = $('#f-cats');
+    if (!cats) return;
+
+    var opts = geoOptions();
+    fillSelect($('#f-country'), 'All countries', opts.countries, store.country);
+    fillSelect($('#f-language'), 'All languages', opts.langs, store.language);
+
+    var groups = groupCountsAll();
+    var names = Object.keys(groups).sort();
+    cats.textContent = '';
+
+    names.forEach(function (g) {
+      var row = el('label', { class: 'cat-row' });
+      var cb = el('input', { type: 'checkbox', 'data-group': g });
+      cb.checked = settings.hiddenGroups.indexOf(g) === -1;
+      cb.addEventListener('change', function () { toggleGroup(g, cb.checked); });
+      row.appendChild(cb);
+      row.appendChild(el('span', { class: 'cat-name', text: g }));
+      row.appendChild(el('span', { class: 'cat-count', text: fmt(groups[g]) }));
+      cats.appendChild(row);
+    });
+
+    updateFilterCounts();
+    var flagged = adultCount();
+    var label = $('#f-adult-count');
+    if (label) label.textContent = fmt(flagged) + ' channel' + (flagged === 1 ? '' : 's') + ' flagged by name or category.';
+
+    $$('#f-adult-mode .seg-btn').forEach(function (b) {
+      var on = b.dataset.mode === settings.adultMode;
+      b.classList.toggle('active', on);
+      b.setAttribute('aria-pressed', on ? 'true' : 'false');
+    });
+  }
+
+  function updateFilterCounts() {
+    var host = $('#f-cats');
+    if (!host) return;
+    var boxes = $$('input[data-group]', host);
+    var shown = boxes.filter(function (b) { return b.checked; }).length;
+    var elCount = $('#f-cat-count');
+    if (elCount) elCount.textContent = shown + ' of ' + boxes.length + ' shown';
+  }
+
+  function toggleGroup(group, visible) {
+    var idx = settings.hiddenGroups.indexOf(group);
+    if (!visible && idx === -1) settings.hiddenGroups.push(group);
+    if (visible && idx > -1) settings.hiddenGroups.splice(idx, 1);
+    saveSettings();
+
+    if (!visible && store.view === 'group:' + group) store.view = 'all';
+
+    renderSidebar();
+    refreshGeoFilters();
+    applyView();
+    updateFilterCounts();
+  }
+
+  function setAdultMode(mode) {
+    settings.adultMode = mode;
+    saveSettings();
+
+    if (mode === 'hide' && store.view === 'adult') store.view = 'all';
+    if (store.view.indexOf('group:') === 0 && !groupCounts()[store.view.slice(6)]) store.view = 'all';
+
+    renderSidebar();
+    refreshGeoFilters();
+    applyView();
+    syncSettingsUI();
+    if ($('#dlg-filters').open) renderFilterDialog();
   }
 
   /* --------------------------------------------------------------- profiles */
@@ -2820,7 +2925,9 @@
     var flagged = adultCount();
     var adultLabel = $('#adult-count');
     if (adultLabel) adultLabel.textContent = fmt(flagged) + ' channel' + (flagged === 1 ? '' : 's') + ' flagged by name or category.';
-    $$('#adult-mode .seg-btn').forEach(function (b) {
+    var adultLabel2 = $('#f-adult-count');
+    if (adultLabel2) adultLabel2.textContent = fmt(flagged) + ' channel' + (flagged === 1 ? '' : 's') + ' flagged by name or category.';
+    $$('#adult-mode .seg-btn, #f-adult-mode .seg-btn').forEach(function (b) {
       var on = b.dataset.mode === settings.adultMode;
       b.classList.toggle('active', on);
       b.setAttribute('aria-pressed', on ? 'true' : 'false');
@@ -3001,22 +3108,58 @@
 
     $('#filter-country').addEventListener('change', function (e) {
       store.country = e.target.value;
-      $('#filter-clear').hidden = !store.country && !store.language;
+      $('#filter-clear').hidden = !store.country && !store.language && !settings.hiddenGroups.length;
+      if ($('#dlg-filters').open) $('#f-country').value = store.country;
       applyView();
     });
     $('#filter-language').addEventListener('change', function (e) {
       store.language = e.target.value;
-      $('#filter-clear').hidden = !store.country && !store.language;
+      $('#filter-clear').hidden = !store.country && !store.language && !settings.hiddenGroups.length;
+      if ($('#dlg-filters').open) $('#f-language').value = store.language;
       applyView();
     });
-    $('#filter-clear').addEventListener('click', function () {
-      store.country = '';
-      store.language = '';
-      refreshGeoFilters();
-      applyView();
-    });
+    $('#filter-clear').addEventListener('click', clearAllFilters);
 
     document.addEventListener('keydown', onKeyDown);
+
+    // filters dialog
+    $('#btn-filters').addEventListener('click', function () {
+      renderFilterDialog();
+      openDialog('#dlg-filters');
+    });
+    $$('#f-adult-mode .seg-btn').forEach(function (b) {
+      b.addEventListener('click', function () { setAdultMode(b.dataset.mode); });
+    });
+    $('#f-country').addEventListener('change', function (e) {
+      store.country = e.target.value;
+      $('#filter-country').value = store.country;
+      $('#filter-clear').hidden = !store.country && !store.language && !settings.hiddenGroups.length;
+      applyView();
+    });
+    $('#f-language').addEventListener('change', function (e) {
+      store.language = e.target.value;
+      $('#filter-language').value = store.language;
+      $('#filter-clear').hidden = !store.country && !store.language && !settings.hiddenGroups.length;
+      applyView();
+    });
+    $('#f-cats-all').addEventListener('click', function () {
+      settings.hiddenGroups = [];
+      saveSettings();
+      refreshGeoFilters();
+      renderSidebar();
+      applyView();
+      renderFilterDialog();
+    });
+    $('#f-cats-none').addEventListener('click', function () {
+      settings.hiddenGroups = Object.keys(groupCountsAll());
+      saveSettings();
+      store.view = 'all';
+      refreshGeoFilters();
+      renderSidebar();
+      applyView();
+      renderFilterDialog();
+    });
+    $('#f-clear').addEventListener('click', clearAllFilters);
 
     // playlist dialog
     $('#btn-playlist').addEventListener('click', function () {
@@ -3118,16 +3261,7 @@
       openDialog('#dlg-settings');
     });
     $$('#adult-mode .seg-btn').forEach(function (b) {
-      b.addEventListener('click', function () {
-        settings.adultMode = b.dataset.mode;
-        saveSettings();
-        if (settings.adultMode === 'hide' && store.view === 'adult') store.view = 'all';
-        if (store.view.indexOf('group:') === 0 && !groupCounts()[store.view.slice(6)]) store.view = 'all';
-        renderSidebar();
-        refreshGeoFilters();
-        applyView();
-        syncSettingsUI();
-      });
+      b.addEventListener('click', function () { setAdultMode(b.dataset.mode); });
     });
     $('#set-unsupported').addEventListener('change', function (e) {
       settings.showUnsupported = e.target.checked;
@@ -3218,9 +3352,12 @@
     });
 
     // number pad
-    $('#btn-keypad').addEventListener('click', function () {
-      if (keypad.hidden) openKeypad(); else closeKeypad();
-    });
+    var keypadBtn = $('#btn-keypad');
+    if (keypadBtn) {
+      keypadBtn.addEventListener('click', function () {
+        if (keypad.hidden) openKeypad(); else closeKeypad();
+      });
+    }
     $('#btn-reload').addEventListener('click', reloadApp);
     $('#keypad-close').addEventListener('click', closeKeypad);
     keypad.addEventListener('click', function (e) {

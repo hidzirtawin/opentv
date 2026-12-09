@@ -17,7 +17,7 @@ It is a player, not a content service. No channels are bundled except a handful 
 - **Player** — HLS via hls.js or native HLS, automatic retry, clear CORS/offline errors, previous/next channel.
 - **XMLTV guide** — Now/Next list or a scrollable timeline with a live "now" line; category chips, programme descriptions, 30-second refresh.
 - **Favourites & history** — star channels, continue-watching strip, recently watched view.
-- **Country & language filters** — derived from groups and `tvg-id`; pick a country or language to thin out a huge library.
+- **Filters & categories panel** — funnel button in the top bar: country, language, adult mode, and per-category show/hide. Hidden categories stay hidden across reloads and are removed from the sidebar.
 - **Adult filter** — Hide / Show / Only, with 18+ badges, a dedicated sidebar view and a count in Settings.
 - **Channel previews** — hover or focus a card for a silent live peek before tuning.
 - **Profiles** — save the whole library under a name and switch between local snapshots.
@@ -181,6 +181,7 @@ The record button appears in the player bar when a channel is tuned.
 | Hide player chrome | `I` |
 | Multi-view | `G` in the player, or the grid button |
 | Playback speed | the `1×` button in the player bar (0.5×–2×) |
+| Filters & categories | funnel button in the top bar |
 
 ### Multi-view
 
@@ -198,7 +199,7 @@ Media remote buttons (play/pause, next, previous) work where the browser exposes
 - **Remote keys** — rebind or reset.
 - **Remove guide**, **reset to demo**, **clear favourites & history**.
 
-Favourites, history, settings, playlists and guide are stored per browser, on the device. Nothing is sent to this server.
+Category visibility is managed in the **Filters & categories** dialog (top bar). Favourites, history, settings, playlists and guide are stored per browser, on the device. Nothing is sent to this server.
 
 ---
 
