@@ -50,7 +50,8 @@ node serve.js            # http://localhost:8300
   docker run -p 8300:8300 -v "$PWD/media:/app/media" opentv
   ```
 - **Single file:** `node build.mjs` → `dist/opentv.html` (CSS, app and hls.js inlined; works from `file://` or any static host).
-- **Netlify / Vercel / Cloudflare Pages:** publish the repository root as a static site; no build command needed.
+- **Netlify / Vercel:** publish the repository root as a static site; no build command needed. Streams still need HTTPS + CORS there.
+- **Cloudflare Pages (recommended HTTPS deployment):** connect this repository as a Pages project (framework preset: None, build command: empty, build output directory: `.`). The included [`functions/_middleware.js`](functions/_middleware.js) then adds the same-origin `/__relay` on your own `*.pages.dev` / custom domain, so `http://` and CORS-blocked HTTPS streams play on an HTTPS page. GitHub Pages cannot run Functions, so the GitHub Pages deployment remains static-only.
 - **TV browser:** open the URL, press `F` or the fullscreen button, or install the PWA for a fullscreen launch. `?tv=1` enlarges the UI.
 
 ---
@@ -117,17 +118,23 @@ Run `node serve.js`. It scans the folder and adds **Local media (this server)** 
 
 This is deliberately **not** a public URL proxy — it only serves files inside `media/` and the explicit `/__relay` endpoint described below, on the machine you run it on.
 
-## Local relay (http:// and CORS-blocked streams)
+## Relay (http:// and CORS-blocked streams on HTTPS)
 
-`node serve.js` and the Docker image include a small same-origin relay at `/__relay?url=…`. When the page is served by that server:
+Three ways to get the same-origin relay at `/__relay?url=…`; the app tries HTTPS streams directly first and retries through the relay when the browser blocks them, and the player, hover previews, multi-view and playlist imports all share that fallback:
 
-- `http://` streams are fetched by the server, so an HTTPS page has no mixed-content block;
-- sources that omit `Access-Control-Allow-Origin` still play, because the browser only talks to your own server — HTTPS channels are tried directly first and retried through the relay if the browser blocks them;
-- playlist URLs are fetched through the relay too (in raw mode), so a CORS-blocked M3U/M3U8 can still be imported while the relay is running;
+- **`node serve.js`** — local/LAN server, relay included.
+- **Docker** — same relay, containerised.
+- **Cloudflare Pages** — deploy this repository to Cloudflare Pages (see *Deploy* above); [`functions/_middleware.js`](functions/_middleware.js) provides the identical relay on your own domain, including HLS manifest rewriting and `raw=1` playlist imports. It refuses cross-origin requests and private/loopback targets — it is a relay for this app on your domain, not a public proxy for other sites.
+
+When a relay is present:
+
+- `http://` streams are fetched by the relay, so an HTTPS page has no mixed-content block;
+- HTTPS sources that omit `Access-Control-Allow-Origin` still play, because the browser only talks to your own origin — failed direct attempts are retried through the relay (previews and multi-view tiles included, and the main player stays on the relay across reconnects instead of retrying the blocked direct URL);
+- playlist URLs are fetched through the relay too (in raw mode), so a CORS-blocked M3U/M3U8 can still be imported;
 - HLS manifests are rewritten so variants, segments, init maps and keys all come back through the relay;
 - byte ranges are passed through, so MP4 seeking works.
 
-The app detects the relay from a marker the server adds to `index.html` and shows a note in the Playlist window. Static hosting (including the GitHub Pages demo) has no server, so only streams that are already HTTPS + CORS-enabled can play there. The relay does not bypass logins, DRM or geo-blocks, and it is not a third-party proxy service — it runs on your own machine and only fetches URLs you add.
+The app detects the relay from a marker the server/middleware adds to `index.html` and shows a note in the Playlist window (*Relay active…*). Pure static hosting has no server code, so no browser-side trick can read a CORS-blocked HTTPS manifest — the GitHub Pages demo therefore only plays streams that are already HTTPS + CORS-enabled. The relay does not bypass logins, DRM or geo-blocks.
 
 ## Import & export
 
@@ -241,10 +248,10 @@ node health-check.mjs opentv-export.json --group "Sports" --limit 100 --concurre
 - **Codecs.** H.264/AAC works everywhere; some HEVC/AC-3 channels won't play depending on the device.
 - **Recording** is limited by the browser's capture rules described above; it is not a DVR and cannot record DRM or tainted media directly.
 - **Guide** is XMLTV now/next only: no reminders, catch-up or gzip.
-- **Mixed content / CORS.** On the GitHub Pages demo the browser requires every playlist and segment to be HTTPS with CORS. Running the included server (`node serve.js` or Docker) enables the **local relay**, which fetches those streams for you, so `http://` and CORS-blocked sources play there. `health-check.mjs --https-upgrade` can also rewrite hosts that support TLS.
+- **Mixed content / CORS.** On the GitHub Pages demo the browser requires every playlist and segment to be HTTPS with CORS. Running the included server (`node serve.js` or Docker) or deploying to Cloudflare Pages enables the **same-origin relay**, which fetches those streams for you, so `http://` and CORS-blocked HTTPS sources play there. `health-check.mjs --https-upgrade` can also rewrite hosts that support TLS.
 - **Xtream needs CORS.** The login API and streams must allow browser requests; many providers don't. The form reports that instead of pretending.
 - **Casting is best-effort.** The cast button uses the browser's Remote Playback API; availability and reliability depend on the browser, TV and stream format. A native wrapper is the dependable path.
-- **Relay is local only.** The relay exists only in the included server; it is not a hosted bypass and does not defeat DRM, logins or geo-restrictions. Static hosting has no relay — use streams that already send HTTPS + CORS, or self-host.
+- **Relay is same-origin only.** The relay exists only in the included server and the Cloudflare Pages Function; it is not a hosted bypass and does not defeat DRM, logins or geo-restrictions. Static hosting has no relay — use streams that already send HTTPS + CORS, self-host with `node serve.js`/Docker, or deploy to Cloudflare Pages.
 - **Not a content source.** Nothing here circumvents paywalls, logins or geographic restrictions.
 
 ---
@@ -268,6 +275,7 @@ Bundled/optional third-party code: [hls.js](https://github.com/video-dev/hls.js)
 | `profiles.js` | Named library snapshots in IndexedDB |
 | `health-check.mjs` | Probe/clean a library, optional HTTPS upgrade |
 | `serve.js` | Static server with range requests, media index, catalog injection and local stream relay |
+| `functions/_middleware.js` | Cloudflare Pages same-origin relay + relay marker (HTTPS deployments) |
 | `sw.js` | Offline app-shell service worker |
 | `manifest.webmanifest`, `icon*.svg` | PWA install metadata |
 | `build.mjs` | Single-file build (`dist/opentv.html`) |

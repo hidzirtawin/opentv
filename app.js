@@ -2149,8 +2149,8 @@
       showError('This stream did not load' + detail + '. Many playlists block playback from a browser (CORS), ' +
         'the link may be offline, or it needs a login/referer. ' +
         (relayBase
-          ? 'The local relay could not fetch it either — try another channel or source.'
-          : 'Run OpenTV from its own server (node serve.js or Docker) to retry http:// and CORS-blocked streams through the local relay.'));
+          ? 'The relay could not fetch it either — try another channel or source.'
+          : 'Open OpenTV from its own server (node serve.js, Docker, or the Cloudflare Pages deployment) so blocked streams retry through the same-origin relay.'));
       return;
     }
     retries++;
@@ -2167,6 +2167,7 @@
     if (!isRetry) {
       retries = 0;
       lastErrorDetail = '';
+      streamAttempt = 0;
     }
 
     video.pause();
@@ -2174,8 +2175,11 @@
     try { video.load(); } catch (e) { /* ignore */ }
     setStatus('Connecting…');
 
+    // On retry keep the attempt that got furthest (e.g. the relay after a
+    // CORS-blocked direct fetch) instead of starting over at direct.
     streamAttempts = streamSources(ch.url);
-    streamAttempt = 0;
+    if (streamAttempt >= streamAttempts.length) streamAttempt = streamAttempts.length - 1;
+    if (streamAttempt < 0) streamAttempt = 0;
     attachSource(ch);
   }
 
@@ -2725,40 +2729,66 @@
       v.play().catch(function () {});
     }
 
-    function fail() {
-      if (preview.video !== v) return;
+    function fail(gen) {
+      if (preview.video !== v || finished) return;
+      if (gen !== undefined && gen !== attemptGen) return;
+      // HTTPS direct was CORS-blocked: retry once through the relay.
+      if (attempt < attempts.length - 1) {
+        attempt++;
+        if (preview.hls) {
+          try { preview.hls.destroy(); } catch (e) { /* ignore */ }
+          preview.hls = null;
+        }
+        begin();
+        return;
+      }
       previewFailed[ch.id] = 1;
       destroyPreview();
     }
 
-    preview.loadTimer = setTimeout(fail, 15000);
-
+    var attempts = streamSources(ch.url);
+    var attempt = 0;
+    var attemptGen = 0;
     var nativeHls = !!v.canPlayType('application/vnd.apple.mpegurl');
     var isFile = /\.(mp4|m4v|webm|ogv|ogg|mp3|aac|mov)(\?|#|$)/i.test(ch.url);
 
-    if (!isFile && !nativeHls && window.Hls && window.Hls.isSupported()) {
-      var h = new window.Hls({
-        enableWorker: true,
-        lowLatencyMode: false,
-        maxBufferLength: 8,
-        backBufferLength: 4,
-        manifestLoadingTimeOut: 12000,
-        capLevelToPlayerSize: true,
-        startLevel: 0
-      });
-      h.loadSource(preferredSource(ch.url));
-      h.attachMedia(v);
-      h.on(window.Hls.Events.MANIFEST_PARSED, ok);
-      h.on(window.Hls.Events.ERROR, function (evt, data) {
-        if (data && data.fatal) fail();
-      });
-      preview.hls = h;
-    } else {
-      v.src = preferredSource(ch.url);
-      v.addEventListener('loadeddata', ok, { once: true });
-      v.addEventListener('error', fail, { once: true });
-      v.load();
+    function begin() {
+      attemptGen++;
+      var myGen = attemptGen;
+      clearTimeout(preview.loadTimer);
+      preview.loadTimer = setTimeout(function () { fail(myGen); }, 15000);
+      var url = attempts[attempt] || ch.url;
+
+      if (!isFile && !nativeHls && window.Hls && window.Hls.isSupported()) {
+        var h = new window.Hls({
+          enableWorker: true,
+          lowLatencyMode: false,
+          maxBufferLength: 8,
+          backBufferLength: 4,
+          manifestLoadingTimeOut: 12000,
+          capLevelToPlayerSize: true,
+          startLevel: 0
+        });
+        h.loadSource(url);
+        h.attachMedia(v);
+        h.on(window.Hls.Events.MANIFEST_PARSED, ok);
+        h.on(window.Hls.Events.ERROR, function (evt, data) {
+          if (preview.video !== v || myGen !== attemptGen) return;
+          if (data && data.type === window.Hls.ErrorTypes.MEDIA_ERROR) {
+            try { h.recoverMediaError(); return; } catch (e) { /* fall through */ }
+          }
+          if (data && data.fatal) fail(myGen);
+        });
+        preview.hls = h;
+      } else {
+        v.src = url;
+        v.addEventListener('loadeddata', ok, { once: true });
+        v.addEventListener('error', function () { fail(myGen); }, { once: true });
+        v.load();
+      }
     }
+
+    begin();
   }
 
   /* --------------------------------------------------------------- multi-view */
@@ -2777,6 +2807,7 @@
         channel: null,
         hls: null,
         retries: 0,
+        attempt: 0,
         state: 'empty',
         gen: 0,
         timer: 0
@@ -2797,6 +2828,7 @@
         e.stopPropagation();
         if (t.state === 'error' && t.channel) {
           t.retries = 0;
+          t.attempt = 0;
           tileAttach(t);
         }
       });
@@ -2879,6 +2911,24 @@
       v.play().catch(function () { /* muted autoplay is normally allowed */ });
     }
 
+    var attempts = streamSources(ch.url);
+    if (t.attempt >= attempts.length) t.attempt = attempts.length - 1;
+    if (t.attempt < 0) t.attempt = 0;
+    var url = attempts[t.attempt] || ch.url;
+    var hasFallback = t.attempt < attempts.length - 1;
+
+    function failTile() {
+      if (t.gen !== gen) return;
+      if (hasFallback) {
+        // HTTPS direct was CORS-blocked: retry this tile through the relay.
+        t.attempt++;
+        t.stateEl.textContent = 'Trying the relay…';
+        tileAttach(t);
+        return;
+      }
+      tileFail(t, gen);
+    }
+
     var nativeHls = !!v.canPlayType('application/vnd.apple.mpegurl');
     var isFile = /\.(mp4|m4v|webm|ogv|ogg|mp3|aac|mov)(\?|#|$)/i.test(ch.url);
 
@@ -2891,7 +2941,7 @@
         manifestLoadingTimeOut: 15000,
         fragLoadingTimeOut: 25000
       });
-      h.loadSource(preferredSource(ch.url));
+      h.loadSource(url);
       h.attachMedia(v);
       h.on(window.Hls.Events.MANIFEST_PARSED, ok);
       h.on(window.Hls.Events.ERROR, function (evt, data) {
@@ -2899,18 +2949,18 @@
         if (data.type === window.Hls.ErrorTypes.MEDIA_ERROR) {
           try { h.recoverMediaError(); return; } catch (e) { /* fall through */ }
         }
-        tileFail(t, gen);
+        failTile();
       });
       t.hls = h;
     } else {
-      v.src = preferredSource(ch.url);
+      v.src = url;
       var onLoaded = function () {
         v.removeEventListener('loadeddata', onLoaded);
         ok();
       };
       var onErr = function () {
         v.removeEventListener('error', onErr);
-        tileFail(t, gen);
+        failTile();
       };
       v.addEventListener('loadeddata', onLoaded);
       v.addEventListener('error', onErr);
@@ -2956,6 +3006,7 @@
 
     free.channel = ch;
     free.retries = 0;
+    free.attempt = 0;
     free.nameEl.textContent = ch.name;
     free.el.hidden = false;
     tileAttach(free);

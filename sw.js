@@ -5,7 +5,7 @@
 
 'use strict';
 
-var CACHE = 'opentv-shell-v5';
+var CACHE = 'opentv-shell-v6';
 var ASSETS = [
   './',
   'index.html',
