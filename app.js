@@ -1326,7 +1326,7 @@
         rememberSavedSource(url, label || hostLabel(url), reason);
         status.textContent = 'Could not load that playlist (' + reason + '). ' +
           'Saved the URL under Saved links — use ↻ there to retry.' +
-          (relayBase ? '' : ' Running node serve.js adds the local relay.');
+          (relayBase ? '' : ' Running node serve.js, Docker, or the Cloudflare Pages deployment adds the relay.');
         return false;
       });
   }
